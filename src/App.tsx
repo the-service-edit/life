@@ -47,17 +47,19 @@ export default function App() {
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
   }, []);
   void version;
+  // On a phone, Fitness is the STRONG app full screen (its own header and tab bar), with a button back to LIFE.
+  const strongFull = mob && app.path.split('/')[1] === 'fitness';
   if (ui.mode === 'unset') return <><Welcome /><Toasts /></>;
   return (
     <div className="h-full flex" style={{ height: '100dvh' }}>
       {!mob && <Sidebar />}
       <div className="flex-1 min-w-0 flex flex-col h-full">
-        <Topbar />
+        {!strongFull && <Topbar />}
         <div className="flex-1 min-h-0 flex relative" style={mob ? undefined : { paddingLeft: 'var(--sal)', paddingRight: 'var(--sar)' }}>
           <main className="flex-1 min-w-0 min-h-0 h-full" key={app.path.split('/')[1] || 'today'}>{route(app.path)}</main>
           {!mob && <Inspector />}
         </div>
-        {mob && <MobileNav />}
+        {mob && !strongFull && <MobileNav />}
       </div>
       {mob && <Inspector />}
       {app.palette && <Palette />}{app.capture && <QuickCapture key={app.capture.type || 'cap'} />}{app.focus && <FocusMode key={app.focus} />}

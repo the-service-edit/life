@@ -22,6 +22,7 @@ const subs = new Set<() => void>();
 const set = (p: Partial<SyncState>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 export const useSync = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
 export const syncState = () => st;
+export const onSyncChange = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
 let sb: SupabaseClient | null = null, session: Session | null = null;
 export const client = () => sb;

@@ -20,9 +20,9 @@ Each integration is in exactly one of five states. Nothing is simulated: if it s
 | AI Chief of Staff, model-written | 2 | Not connected. Briefing, conflict detection, brain-dump sorting and reviews are rule-based. A model needs an API key held server-side, never in the browser. |
 | Push notifications | 2 | Not built. Needs a push server and, on iPhone, Home Screen installation. |
 | Gmail | 3 | Reading mail needs Google's restricted-scope verification. The CRM's existing Gmail script already tracks replies; left there. |
-| Garmin | 4 | Import the `data/sync.json` produced hourly by the existing Ironlog sync job, or a Garmin Connect CSV export. Garmin's business API is for approved companies; its personal pull-only key could replace the file step later. |
-| Strava | 4 | CSV only. A single-athlete API app is possible, but Strava's API terms restrict use of API data, including in AI features, so it is deliberately not wired in. |
-| Ironlog | 4 | Stays the in-gym set logger. LIFE imports the same Garmin file and uses the same one-side-plus-bar convention for lifts. |
+| Garmin | 2 | Arrives through Fitness exactly as in the STRONG app: the hourly `data/sync.json` from your private Garmin sync repo (repo name and read-only token, entered once, or carried across in a STRONG backup) plus file import. Runs, swims, steps and sleep show in Fitness; activities are mirrored onto Today and the Planner. |
+| Strava | 5 | Not wired in. A single-athlete API app is possible, but Strava's API terms restrict use of API data, including in AI features. Garmin already covers runs, rides and swims. |
+| STRONG (Ironlog) | 1 | Built in. The Fitness section is the STRONG app's own code. History comes across once with a STRONG backup file; after that, training data syncs between signed-in devices. See [FITNESS.md](FITNESS.md). |
 | Claude, Fable, Higgsfield | 4 | No automation. The AI Workspace tracks work items and prompt versions; research output imports into the CRM as CSV or JSON. |
 | Accounting (Xero, MYOB, QuickBooks) | 4 | CSV export of invoices and expenses. |
 | Apple Calendar, live | 5 | No supported web API for iCloud calendars. Use .ics. |

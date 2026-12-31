@@ -107,3 +107,55 @@ select.inp { appearance: none; padding-right: 24px; background-image: url("data:
   #root > div { display: block !important; height: auto !important; } main { overflow: visible !important; height: auto !important; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ── STRONG (the Fitness section) ─────────────────────────────────────────────
+   The Fitness screens are the STRONG workout app's own code. Its colour names map to the variables below, so the
+   same screens can wear LIFE's palette (default) or STRONG's original navy (data-look="strong"). Sizes inside
+   .strong are pinned to STRONG's 16px grid so every screen keeps its original proportions. */
+@theme inline {
+  --color-surface: var(--s-surface); --color-surface2: var(--s-surface2); --color-edge: var(--s-edge); --color-ink: var(--s-ink);
+  --color-mut: var(--s-mut); --color-dim: var(--s-dim); --color-accent: var(--s-accent); --color-accent-dim: var(--s-accent-dim);
+  --color-good: var(--s-good); --color-bad: var(--s-bad); --color-blue: var(--s-accent); --color-protein: var(--s-protein);
+  --color-carbs: var(--s-carbs); --color-fat: var(--s-fat);
+}
+:root {
+  --s-surface: #f8f8f9; --s-surface2: #efeff1; --s-edge: #e2e2e6; --s-ink: var(--tx); --s-mut: var(--tx2); --s-dim: #8d8e95;
+  --s-accent: #2c5a96; --s-accent-dim: #224877; --s-good: #2a8560; --s-bad: var(--red);
+  --s-protein: #b97a12; --s-carbs: #17897c; --s-fat: #8454cf;
+}
+[data-theme=dark] {
+  --s-surface: #1e2023; --s-surface2: #27292d; --s-edge: #33363b; --s-dim: #74767e;
+  --s-accent: #4b93f8; --s-accent-dim: #2f6fd0; --s-good: #2ec7a5; --s-protein: #f5a623; --s-carbs: #2dd4bf; --s-fat: #b57cf6;
+}
+.strong[data-look=strong] {
+  --bg: #0b0f17; --s-surface: #151b25; --s-surface2: #1e2531; --s-edge: #2b3440; --s-ink: #f4f7fb; --s-mut: #8b94a6; --s-dim: #59626f;
+  --s-accent: #4b93f8; --s-accent-dim: #2f6fd0; --s-good: #2ec7a5; --s-bad: #ff5a52; --s-protein: #f5a623; --s-carbs: #2dd4bf; --s-fat: #b57cf6;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-feature-settings: normal;
+}
+.strong {
+  --spacing: 4px;
+  --text-xs: 12px; --text-sm: 14px; --text-base: 16px; --text-lg: 18px; --text-xl: 20px; --text-2xl: 24px; --text-3xl: 30px; --text-4xl: 36px; --text-5xl: 48px;
+  --radius-xs: 2px; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px; --radius-xl: 12px; --radius-2xl: 16px; --radius-3xl: 24px; --radius-4xl: 32px;
+  --container-3xs: 256px; --container-2xs: 288px; --container-xs: 320px; --container-sm: 384px; --container-md: 448px; --container-lg: 512px; --container-xl: 576px; --container-2xl: 672px;
+  font-size: 16px; line-height: 1.5; color: var(--s-ink); height: 100%; display: flex; min-width: 0;
+}
+@layer base {
+  .strong h1, .strong h2, .strong h3 { font-size: inherit; font-weight: inherit; letter-spacing: normal; line-height: inherit; }
+  .strong input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  .strong input::-webkit-outer-spin-button, .strong input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .strong ::selection { background: color-mix(in srgb, var(--s-accent) 35%, transparent); }
+}
+/* The frame is STRONG's "screen". The transform makes every fixed bar and sheet inside it stay inside it. */
+.strong-frame { position: relative; height: 100%; overflow: hidden; transform: translateZ(0); background: var(--bg); color: var(--s-ink); flex: none; width: 100%; }
+.strong[data-look=strong] .strong-frame { background: radial-gradient(130% 55% at 50% 0%, #16202f 0%, #0b0f17 52%) no-repeat; }
+.strong-scroll { height: 100%; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+.strong-desk .strong-frame.main { width: min(100%, 540px); border-right: 1px solid var(--bd); }
+.strong-desk .strong-side { flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--bg2); }
+.strong-desk .strong-side .strong-frame { border-right: 1px solid var(--bd); }
+.strong-desk .strong-side .strong-frame:last-child { border-right: 0; }
+.strong[data-look=strong].strong-desk .strong-side { background: #070a10; }
+.strong .no-scrollbar::-webkit-scrollbar { display: none; } .strong .no-scrollbar { scrollbar-width: none; }
+@keyframes slideup { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.animate-slideup { animation: slideup .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+.animate-fadein { animation: fadein .18s ease-out; }

@@ -88,6 +88,12 @@ export function action<T>(label: string, fn: () => T): T {
   curUndo = { label, ops: [] };
   try { return batch(fn); } finally { if (curUndo.ops.length) { undoStack.push(curUndo); if (undoStack.length > 40) undoStack.shift(); } curUndo = null; }
 }
+/** Housekeeping writes that should not appear in undo (for example mirroring another app's records). */
+export function quietly<T>(fn: () => T): T {
+  if (curUndo) return fn();
+  curUndo = { label: '', ops: [] };
+  try { return batch(fn); } finally { curUndo = null; }
+}
 export function undo(): string | null {
   const u = undoStack.pop(); if (!u) return null;
   batch(() => { for (const o of u.ops.reverse()) {

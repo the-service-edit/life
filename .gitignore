@@ -5,3 +5,4 @@ dist
 shots
 __pycache__
 design
+tests/strong/.build

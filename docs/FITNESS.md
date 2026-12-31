@@ -1,0 +1,68 @@
+# Fitness: the STRONG app inside LIFE
+
+The Fitness section is not a re-creation of the STRONG (Ironlog) workout app. It is that app's own code: the same screens, components and on-device SQLite engine, copied into `src/strong/` from the commit recorded in `src/strong/UPSTREAM`. LIFE supplies the shell around it.
+
+## What is the same
+
+Home, Food, Routines, Progress and More tabs; workout logging with previous sets, one-side weights with bar or machine weight, rest timer and personal bests; History, Exercise library, Progress photos, Runs, Swims, Reports, Garmin import, Triathlon Pink and Settings. The `.ironlog` backup format is unchanged, so a backup moves freely between the standalone app and LIFE.
+
+## What LIFE adds
+
+| | |
+|---|---|
+| **Sync between devices** | The whole STRONG database is copied (gzipped) to one owner-only row and pulled by your other signed-in devices. Progress photos travel as one row each and download when first shown. |
+| **Calendar link** | Finished workouts and Garmin activities appear as done sessions on Today, the Planner, Goals and Reviews. Routines with a weekday appear as planned sessions for the next two weeks and turn done when logged. One direction only: STRONG is the source. |
+| **Wide screens** | Beside the app column, History, Progress and Reports show at the same time when there is room (one, two or three panes). |
+| **Phone** | Fitness opens full screen with STRONG's own header and tab bar, plus a button back to LIFE. |
+| **Colours** | LIFE's palette by default. Fitness → More → Settings → Colours switches to STRONG's original navy. |
+
+## Bringing your history across (once)
+
+1. In the STRONG app: **More → Settings → Export backup**. It saves a file named `ironlog-backup-<date>.ironlog`.
+2. In LIFE on the same device: **Fitness → More → Settings → Import backup** and choose that file.
+3. If you are signed in to LIFE, it uploads within a few seconds and your other devices pick it up the next time Fitness opens.
+
+Routines, history, personal bests, body weight, nutrition, progress photos, Triathlon Pink ticks, and the Garmin sync repo and token all come across in that one file. After that, log in LIFE; the standalone app does not sync and would drift.
+
+## Sync rules
+
+- A change you make is sent about three seconds later, and again after each finished workout.
+- A newer copy on the server is pulled when Fitness opens, when the app regains focus, and once a minute, but only if this device has nothing unsent.
+- If both sides changed, nothing is overwritten. A card asks which copy to keep, and the other copy is set aside (Settings → "Save the copy set aside").
+- Start-up housekeeping and the automatic Garmin pull do not count as your changes. Each device repeats them for itself, so they can never cause a conflict.
+- Signed out or offline, everything still works on the device and is sent later.
+
+The Garmin sync token lives inside the STRONG database, as it does in the standalone app, so it is part of the synced copy. That copy is readable only by your own login.
+
+## Database
+
+`supabase/migrations/0002_fitness_sync.sql` (additive; rollback in `0002_fitness_sync_down.sql`).
+
+| Table | Purpose |
+|---|---|
+| `life_fitness_db` | One row per user: `version`, `data` (base64 of the gzipped SQLite file), `enc`, `bytes`, `device`, `updated_at`. Writes are compare-and-swap on `version`. |
+| `life_fitness_photos` | One row per progress photo: `key`, `mime`, `data` (base64), `bytes`. |
+
+Both have row-level security limited to `user_id = auth.uid()` and no access for the public key.
+
+## Tests
+
+| Suite | Command | Covers |
+|---|---|---|
+| STRONG's own engine tests, run against the copy | `npm run test:strong` | 223 checks: logging, PRs, volume, reports, Garmin import, nutrition, backup round-trip, schema upgrade |
+| Sync rules | `npm run test:strong` | 37 checks against the real engine with a stand-in server: push, pull, quiet housekeeping, conflict, both resolutions, upload race, offline, signed out, photos |
+| Database | `npm run test:sql` | 13 checks on the two tables: ownership, version check, other-user and public-key isolation, rollback |
+| Browser, end to end | `npm run test:fitness` | 21 checks: a backup exported by the original STRONG build imports with identical history; a workout is logged and reaches the calendar; two browser "devices" stay the same through the real sync code |
+
+The browser sync test uses a stand-in for the server. Sync with a real login on two real devices has not been run by anyone but you.
+
+## Updating from STRONG
+
+Copy `app/src/{api.ts,util.ts,db,lib,components,screens}` from the STRONG repo over `src/strong/`, then re-apply the four small LIFE edits (search for `LIFE:` in `db/sqlite.ts` and `screens/Photos.tsx`, the `#/fitness` path in `screens/Settings.tsx`, and the wider `cx` type in `util.ts`). `StrongApp.tsx`, `cloud.ts`, `bridge.ts` and `bridge.pure.ts` are LIFE's and are not overwritten. Run `npm run test:strong`.
+
+## Limits
+
+- Sync is whole-database, last complete copy wins after you choose. It does not merge two devices' edits row by row.
+- The screens are phone-shaped by design. On a wide screen the extra panes show more of the app; they are not a separate desktop layout.
+- Barcode scanning needs camera permission and HTTPS.
+- STRONG uses the browser's own prompt and confirm boxes in a few places, as the standalone app does.

@@ -13,7 +13,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: null,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], navigateFallback: 'index.html' },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, navigateFallback: 'index.html' },
       manifest: {
         name: 'LIFE / 2027', short_name: 'LIFE', description: 'Personal operating system', lang: 'en-AU',
         start_url: './', scope: './', display: 'standalone', orientation: 'any',
@@ -23,7 +23,7 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
-        shortcuts: [{ name: 'Quick capture', url: './#/today?capture=1' }, { name: 'Log workout', url: './#/fitness?log=1' }],
+        shortcuts: [{ name: 'Quick capture', url: './#/today?capture=1' }, { name: 'Start a workout', url: './#/fitness' }],
       },
     }),
   ],

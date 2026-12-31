@@ -1,7 +1,7 @@
 """Acceptance tests for LIFE / 2027. Drives the built app in Chrome through the real UI (local mode).
 Run:  npm run build && npm run preview &   then   python3 tests/e2e.py
 Writes docs/TEST-RESULTS.md. A test only counts as passed if its assertions ran and held."""
-import json, sys, time, traceback, datetime
+import json, re, sys, time, traceback, datetime
 from playwright.sync_api import sync_playwright
 
 BASE = 'http://127.0.0.1:4173/'
@@ -150,20 +150,38 @@ def t11(pg):
 
 @test('Workflow', '12. Schedule and complete a workout')
 def t12(pg):
-    go(pg, '/fitness'); pg.get_by_role('button', name='Plan a session').nth(L(pg, "L.dow(L.today())")).click(); pg.wait_for_timeout(250); title_into_inspector(pg, 'Acceptance run')
-    w = L(pg, "L.list('workouts').find(w => w.title === 'Acceptance run')"); assert w['status'] == 'planned' and w['date'] == L(pg, "L.today()")
-    pg.locator('aside').get_by_text('Start / log').click(); pg.wait_for_timeout(300)
-    dlg = pg.get_by_role('dialog'); dlg.locator('input[placeholder="45m"]').fill('30m'); dlg.locator('input[placeholder="45m"]').blur(); dlg.locator('input[type=number]').first.fill('5'); dlg.get_by_role('button', name='7', exact=True).click(); dlg.get_by_role('button', name='Save').click(); pg.wait_for_timeout(300)
-    w = L(pg, "L.list('workouts').find(w => w.title === 'Acceptance run')"); assert w['status'] == 'done' and w['duration'] == 30 and w['distanceKm'] == 5 and w['rpe'] == 7, w
-    assert L(pg, f"L.fmtPace(L.get('workouts', '{w['id']}'))") == '6:00 /km'
-    return 'planned from the week grid, logged 5 km in 30 min, pace worked out as 6:00 /km'
+    # schedule: a run for tomorrow from quick capture, and a routine on today's weekday inside Fitness (STRONG)
+    pg.keyboard.press('c'); pg.wait_for_timeout(200); pg.get_by_role('dialog').get_by_text('Workout', exact=True).click(); pg.wait_for_timeout(150)
+    pg.locator('input[placeholder="Run 8km 45m"]').fill('Acceptance run 5km 30m tomorrow 6am'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+    w = L(pg, "L.list('workouts').find(w => /Acceptance run/.test(w.title))"); assert w and w['status'] == 'planned' and w['date'] == L(pg, "L.addDays(L.today(), 1)") and w['start'] == 360 and w['distanceKm'] == 5, w
+    L(pg, "L.closeRec()")
+    go(pg, '/fitness/routines', 2500); f = pg.locator('.strong-frame.main'); pg.once('dialog', lambda d: d.accept())
+    f.get_by_role('button', name=re.compile('New routine|Create routine')).first.click(); pg.wait_for_timeout(400)
+    sheet = f.locator('div:has(> div > h2)').last; sheet.locator('input').first.fill('Acceptance lift')
+    sheet.get_by_role('button', name=L(pg, "['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][L.dow(L.today())]"), exact=True).click()
+    sheet.get_by_text('＋ Add exercise').click(); pg.wait_for_timeout(400)
+    pick = f.locator('div:has(> div > h2:text-is("Choose exercise"))').last; pick.locator('input').first.fill('Back Squat'); pg.wait_for_timeout(400); pick.get_by_text('Back Squat', exact=True).first.click(); pg.wait_for_timeout(400)
+    sheet = f.locator('div:has(> div > h2)').last; sheet.get_by_role('button', name='Save routine').click(); pg.wait_for_timeout(600)
+    go(pg, '/fitness', 900)
+    plan = L(pg, "L.list('workouts').find(w => w.title === 'Acceptance lift' && w.date === L.today())"); assert plan and plan['status'] == 'planned' and plan['type'] == 'strength', f'routine day not on the calendar: {plan}'
+    # complete: start it from STRONG's home, log a set, finish
+    f.get_by_role('button', name='Start', exact=True).first.click(); pg.wait_for_timeout(800)
+    nums = f.locator('input[inputmode]'); nums.nth(0).fill('60'); nums.nth(1).fill('5'); f.get_by_role('button', name='✓').first.click(); pg.wait_for_timeout(500)
+    assert 'RESTING' in f.inner_text().upper(); f.get_by_role('button', name='Skip').click(); pg.wait_for_timeout(200)
+    f.get_by_role('button', name='Finish', exact=True).click(); pg.wait_for_timeout(400); f.get_by_role('button', name='Save workout').click(); pg.wait_for_timeout(800)
+    assert f.get_by_text('Workout complete').count() == 1; f.get_by_role('button', name='Done', exact=True).click(); pg.wait_for_timeout(1200)
+    done = L(pg, "L.list('workouts').filter(w => w.title === 'Acceptance lift' && w.date === L.today())"); assert len(done) == 1 and done[0]['status'] == 'done' and done[0]['id'] == plan['id'] and done[0]['externalId'].startswith('strong:'), done
+    return 'run planned for tomorrow 6am from quick capture; a STRONG routine put on today showed as planned on the calendar, was started, a set logged (rest timer ran), finished, and the same calendar entry turned done'
 
 @test('Workflow', '13. Workout history and calendar update')
 def t13(pg):
-    pg.get_by_role('tab', name='History').click(); pg.wait_for_timeout(200); assert pg.get_by_text('Acceptance run').count() >= 1
-    it = L(pg, "L.itemsBetween(L.today(), L.today()).find(i => i.title === 'Acceptance run')"); assert it and it['done'], it
-    assert L(pg, "L.weekTraining().done") >= 1; assert any(p['label'] == 'Longest run' for p in L(pg, "L.personalBests()"))
-    go(pg, '/planner/day'); assert pg.get_by_text('Acceptance run').count() >= 1
+    go(pg, '/fitness/history', 900); f = pg.locator('.strong-frame.main'); assert f.get_by_text('Acceptance lift').count() >= 1 and f.get_by_text('1 sets').count() >= 1
+    it = L(pg, "L.itemsBetween(L.today(), L.today()).find(i => i.title === 'Acceptance lift')"); assert it and it['done'], it
+    assert L(pg, "L.weekTraining().done") >= 1
+    go(pg, '/fitness/progress', 900); assert f.get_by_text('Back Squat').count() >= 1
+    go(pg, '/planner/day', 600); assert pg.get_by_text('Acceptance lift').count() >= 1
+    go(pg, '/planner/day?d=' + L(pg, "L.addDays(L.today(), 7)"), 600); nxt = L(pg, "L.list('workouts').find(w => w.title === 'Acceptance lift' && w.date === L.addDays(L.today(), 7))"); assert nxt and nxt['status'] == 'planned', nxt
+    return 'session is in Fitness history and progress, counted in this week\'s training, ticked on today\'s Planner, and next week\'s routine day is already planned'
 
 @test('Workflow', '14. Create an AI work item')
 def t14(pg):
@@ -223,15 +241,18 @@ def t20(pg):
 @test('Workflow', '19. Mobile navigation and quick capture (440 × 956 emulation)')
 def t19(br):
     ctx = br.new_context(viewport={'width': 440, 'height': 956}, has_touch=True, is_mobile=True, timezone_id='Australia/Perth', locale='en-AU'); pg = boot(ctx)
-    for label, frag in [('Planner', '/planner'), ('Business', '/business'), ('Fitness', '/fitness'), ('More', '/more'), ('Today', '/today')]:
+    for label, frag in [('Planner', '/planner'), ('Business', '/business'), ('More', '/more'), ('Today', '/today'), ('Fitness', '/fitness')]:
         pg.get_by_role('navigation').get_by_text(label, exact=True).tap(); pg.wait_for_timeout(200); assert frag in pg.evaluate('location.hash'), f'{label} did not navigate'
+    pg.wait_for_timeout(2200); assert pg.locator('nav').count() == 1 and pg.get_by_role('navigation').get_by_text('Routines', exact=True).count() == 1, 'Fitness should be STRONG full screen with its own tab bar'
+    sm = pg.evaluate("[...document.querySelectorAll('.strong-frame nav button, .strong-frame header button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 36 || r.width < 28); }).length"); assert sm == 0, f'{sm} small STRONG controls'
+    pg.get_by_role('button', name='Back to LIFE').tap(); pg.wait_for_timeout(300); assert '/today' in pg.evaluate('location.hash')
     pg.get_by_role('button', name='Quick capture').tap(); pg.wait_for_timeout(250); pg.locator('input[placeholder="What needs doing?"]').fill('Buy dog food'); pg.get_by_role('button', name='Capture', exact=True).tap(); pg.wait_for_timeout(250)
     assert L(pg, "L.list('tasks').some(t => t.title === 'Buy dog food' && t.status === 'inbox')")
     small = pg.evaluate("[...document.querySelectorAll('nav a, button[aria-label=\"Quick capture\"]')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.width < 44 || r.height < 44); }).length")
     over = pg.evaluate('document.documentElement.scrollWidth > innerWidth'); fs = pg.evaluate("(() => { location.hash='/tasks/all'; return 1 })()"); pg.wait_for_timeout(250)
     zoom = pg.evaluate("[...document.querySelectorAll('input.inp, select.inp')].filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).length")
     assert small == 0 and not over and zoom == 0, f'small targets {small}, overflow {over}, sub-16px inputs {zoom}'; ctx.close()
-    return 'all five tabs navigate; capture saved to Inbox; nav and capture targets ≥ 44 px; no sideways scroll; inputs ≥ 16 px so iOS will not zoom'
+    return 'all five tabs navigate; Fitness opens STRONG full screen with its own tab bar and a button back to LIFE; capture saved to Inbox; nav and capture targets ≥ 44 px; no sideways scroll; inputs ≥ 16 px so iOS will not zoom'
 
 # ── further checks ───────────────────────────────────────────────────────────
 @test('Also tested', 'Empty states')

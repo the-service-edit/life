@@ -53,6 +53,26 @@ await as(A, () => db.query(`update life_clients set deleted_at = now(), updated_
 ok('soft delete keeps linked rows intact', (await db.query(`select client_id from life_tasks where id = $1`, [tid])).rows[0].client_id === cid);
 await as(A, () => db.query(`insert into life_settings (user_id, data) values ($1, '{"name":"Mel"}') on conflict (user_id) do update set data = excluded.data, updated_at = now()`, [A]));
 ok('settings round-trip', (await as(A, async () => (await db.query(`select public.life_pull(null) j`)).rows[0].j)).settings?.data?.name === 'Mel');
+// ── 0002: Fitness (STRONG) sync ──
+const sql2 = readFileSync('supabase/migrations/0002_fitness_sync.sql', 'utf8');
+await db.exec(sql2); await db.exec(sql2); ok('fitness migration applies and is idempotent', true);
+await as(A, () => db.query(`insert into life_fitness_db (version, data, bytes, device) values (1, 'AAAA', 3, 'iPhone')`));
+ok('fitness: owner is set from the login', (await db.query(`select user_id from life_fitness_db`)).rows[0].user_id === A);
+ok('fitness: a second first-copy is refused (23505)', (await err(() => as(A, () => db.query(`insert into life_fitness_db (version, data) values (1, 'BBBB')`))))?.code === '23505');
+ok('fitness: write succeeds when the version matches', (await as(A, async () => (await db.query(`update life_fitness_db set data = 'CCCC', version = 2 where version = 1 returning version`)).rows.length)) === 1);
+ok('fitness: stale write changes nothing', (await as(A, async () => (await db.query(`update life_fitness_db set data = 'DDDD', version = 2 where version = 1 returning version`)).rows.length)) === 0);
+ok('fitness: another user sees nothing', (await as(B, async () => (await db.query(`select count(*)::int n from life_fitness_db`)).rows[0].n)) === 0);
+ok('fitness: another user cannot overwrite', (await as(B, async () => (await db.query(`update life_fitness_db set data = 'HACK' returning version`)).rows.length)) === 0);
+await db.exec(`select set_config('request.jwt.claim.sub', '', false)`);
+ok('fitness: anonymous has no access', !!(await err(async () => { await db.exec('set role anon'); try { await db.query('select * from life_fitness_db'); } finally { await db.exec('reset role'); } })));
+ok('fitness photos: anonymous has no access', !!(await err(async () => { await db.exec('set role anon'); try { await db.query('select * from life_fitness_photos'); } finally { await db.exec('reset role'); } })));
+await as(A, () => db.query(`insert into life_fitness_photos (key, mime, data, bytes) values ('p1', 'image/jpeg', 'AAAA', 3) on conflict (user_id, key) do update set data = excluded.data`));
+await as(A, () => db.query(`insert into life_fitness_photos (key, mime, data, bytes) values ('p1', 'image/jpeg', 'BBBB', 3) on conflict (user_id, key) do update set data = excluded.data`));
+ok('fitness photos: one row per photo, re-upload replaces', (await db.query(`select data from life_fitness_photos`)).rows.length === 1);
+ok('fitness photos: another user sees nothing', (await as(B, async () => (await db.query(`select count(*)::int n from life_fitness_photos`)).rows[0].n)) === 0);
+ok('fitness: bad version rejected', (await err(() => as(B, () => db.query(`insert into life_fitness_db (version, data) values (0, 'x')`))))?.code === '23514');
+await db.exec(readFileSync('supabase/migrations/0002_fitness_sync_down.sql', 'utf8'));
+ok('fitness down migration removes both tables', (await db.query(`select count(*)::int n from information_schema.tables where table_name like 'life_fitness%'`)).rows[0].n === 0);
 await db.exec(readFileSync('supabase/migrations/0001_life_2027_down.sql', 'utf8'));
 ok('down migration removes every life_ object', (await db.query(`select count(*)::int n from information_schema.tables where table_name like 'life_%'`)).rows[0].n === 0);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

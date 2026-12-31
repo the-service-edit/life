@@ -8,11 +8,11 @@ Built for one person. Not a template.
 
 | | |
 |---|---|
-| **Complete and tested** | App shell (sidebar, resizable inspector, command palette, quick capture, focus mode, undo, dark mode). Today, Planner (day, week, month, quarter, year), Tasks, Goals, CRM, Clients, Projects, Finance, Fitness, AI Workspace, Notes, Personal planning, Reviews, Settings, Integrations. Local storage that survives reloads and works offline. Backup, CSV, calendar (.ics), prospect and workout import. Database schema, row-level security and sync rules (tested on Postgres 17). |
+| **Complete and tested** | App shell (sidebar, resizable inspector, command palette, quick capture, focus mode, undo, dark mode). Today, Planner (day, week, month, quarter, year), Tasks, Goals, CRM, Clients, Projects, Finance, Fitness (the STRONG workout app itself, see [docs/FITNESS.md](docs/FITNESS.md)), AI Workspace, Notes, Personal planning, Reviews, Settings, Integrations. Local storage that survives reloads and works offline. Backup, CSV, calendar (.ics) and prospect import. Database schema, row-level security and sync rules (tested on Postgres 17). |
 | **Built, needs one step from you** | Cross-device sync and the live TSE CRM link. Both need the migration applied to your Supabase project and your first sign-in. Until then the app runs in device-only mode. |
 | **Not built** | Live Google Calendar sync, push notifications, model-generated AI briefing, file uploads (attachments are links), a native Mac wrapper. Each is listed with the reason in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) and under Known limitations below. |
 
-Test evidence: [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md) (31 browser tests through the real interface) and `npm run test:sql` (19 database tests).
+Test evidence: [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md) (31 browser tests through the real interface), `npm run test:sql` (32 database tests), `npm run test:strong` (260 Fitness engine and sync-rule tests) and `npm run test:fitness` (21 end-to-end Fitness tests).
 
 ## Why it is built this way
 
@@ -30,6 +30,8 @@ npm run dev            # http://localhost:5173
 npm run build          # type-check + production build into dist/
 npm run preview        # serve the build on http://127.0.0.1:4173
 npm run test:sql       # database migration, security and sync-rule tests (in-process Postgres)
+npm run test:strong    # the STRONG engine's own tests plus the Fitness sync rules (Node)
+npm run test:fitness   # Fitness end to end in Chrome, including a backup from the original STRONG build (see the header of tests/strong_flow.py)
 npm run test:e2e       # 31 acceptance tests in Chrome (needs: pip install playwright, a local Chrome, and `npm run preview` running)
 npm run schema         # regenerate the migration and schema docs after editing src/lib/schema.ts
 ```
@@ -48,11 +50,11 @@ With no variables set, the app still runs fully in device-only mode, and a proje
 
 ## Database setup (once)
 
-1. Apply `supabase/migrations/0001_life_2027.sql` to the project (SQL editor, or `supabase db push`). It only creates `life_*` tables, one trigger function and one read function. It does not read, change or drop anything else, and is safe to run twice.
+1. Apply `supabase/migrations/0001_life_2027.sql` to the project (SQL editor, or `supabase db push`). It only creates `life_*` tables, one trigger function and one read function. It does not read, change or drop anything else, and is safe to run twice. Then apply `0002_fitness_sync.sql` the same way (two more `life_` tables for Fitness sync).
 2. Open the app, choose **Sign in to sync**, and use the existing Supabase login.
 3. Anything already entered on the device uploads. Signing in on a second device downloads it.
 
-To remove everything LIFE created: `0001_life_2027_down.sql` (export a backup first).
+To remove everything LIFE created: `0002_fitness_sync_down.sql`, then `0001_life_2027_down.sql` (export a backup first).
 
 ### How sync behaves
 
@@ -95,7 +97,8 @@ If a menu-bar item, global hotkey or auto-start is ever wanted, wrap the same bu
 ## Known limitations
 
 - **Not tested on real devices.** All testing was in desktop Chrome with viewport emulation. Safari on macOS and iOS, Home Screen install, safe areas, the iOS keyboard and Dock install have not been checked on hardware.
-- **Signed-in sync is untested end to end.** The database side is tested; the browser sign-in → push → pull path has not run against a real session, because that needs the owner's password.
+- **Signed-in sync is only partly observed.** Sign-in and upload have worked on the owner's account (records arrived in the database). Download onto a second device, and Fitness sync between two real devices, have only been run in automated tests against a stand-in server.
+- **Fitness sync is whole-database.** If two devices both change training data without syncing in between, you choose which copy to keep; the other is set aside, not merged. See [docs/FITNESS.md](docs/FITNESS.md).
 - **CRM write-back is untested against live data.** It follows the CRM's function signature and id conventions exactly, but has not been exercised on the real pipeline. Make the first stage move on a low-stakes prospect and check it in the CRM.
 - Clocks: last-write-wins uses each device's clock. Two devices editing the same record within the same minute with skewed clocks could resolve the wrong way.
 - Drag-and-drop uses mouse events; on a phone, reschedule from the detail sheet instead.
@@ -122,5 +125,6 @@ src/lib/schema.ts   data model (single source of truth)      src/lib/store.ts   
 src/lib/logic.ts    everything derived: today, goals, money   src/lib/sync.ts    Supabase sync + TSE CRM bridge
 src/lib/io.ts       import, export, backup, .ics, Garmin      src/lib/seed.ts    demonstration data
 src/ui/             design system, inspector, shell           src/views/         one file per module
+src/strong/         Fitness: the STRONG app's own code, plus cloud.ts (sync) and bridge.ts (calendar link)
 supabase/migrations generated SQL (up and down)               tests/             browser acceptance tests
 ```
