@@ -1,0 +1,49 @@
+# Functional test results
+
+Run 31 Dec 2026 16:44 (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **31 of 31 passed.**
+
+These are automated browser tests in viewport emulation. They are not real-device tests: nothing here was run on a physical Mac or iPhone. See the README for what still needs your hands.
+
+
+## The 20 acceptance workflows
+
+| Test | Result | What was observed |
+|---|---|---|
+| 1. Create a task and schedule it in the planner | Pass | typed capture parsed 'tomorrow 2pm'; drag-and-drop scheduled a task at 10:45 |
+| 2. Complete a task and verify the dashboard updates | Pass | headline changed from "Eleven things need you today." to "Ten things need you today."; done-today counter moved |
+| 3. Create a recurring task and verify the next occurrence | Pass | finished occurrence kept with its completion time; next one created 7 days on |
+| 4. Create an annual goal and link a daily action | Pass | completing the linked task moved the goal to 1 of 12 (measured from tasks, not typed in) |
+| 5. Create a CRM prospect | Pass |  |
+| 6. Move the prospect through the pipeline | Pass | dragged Research pool → Qualified on the board, then set Pitch sent in the side panel |
+| 7. Schedule a prospect follow-up | Pass | follow-up date surfaced on Today and in the planner with no task created by hand |
+| 8. Convert a prospect into an active client | Pass | client, onboarding project (6 tasks), recurring deliverable and draft invoice created; contact details carried across; prospect kept as Won |
+| 9. Create a recurring client deliverable | Pass | marking it live kept the delivered record and scheduled next month |
+| 10. Record client time and calculate the effective hourly rate | Pass | $1,000 ex GST over 2h shown as $500/h; the $100 GST was not counted as revenue |
+| 11. Record an invoice; invoiced vs received kept separate | Pass | sent raised Invoiced only; paid raised Received by $2,000 and GST collected by $200 (held separately) |
+| 12. Schedule and complete a workout | Pass | planned from the week grid, logged 5 km in 30 min, pace worked out as 6:00 /km |
+| 13. Workout history and calendar update | Pass |  |
+| 14. Create an AI work item | Pass |  |
+| 15. Convert a note into a task | Pass | task landed in the Inbox; the note is kept and linked to it |
+| 16. Generate a weekly review from recorded activity | Pass | summary counted 3 tasks, 1 workout, 285 min logged and $3000 received from the steps above |
+| 17. Refresh the app and verify data persists | Pass | all counts identical after reload (29 tasks, 9 prospects); stored in IndexedDB |
+| 18. Export application data | Pass | JSON backup (29 tasks), tasks CSV and calendar .ics downloaded; backup restored after a wipe |
+| 19. Mobile navigation and quick capture (440 × 956 emulation) | Pass | all five tabs navigate; capture saved to Inbox; nav and capture targets ≥ 44 px; no sideways scroll; inputs ≥ 16 px so iOS will not zoom |
+| 20. Destructive actions require confirmation | Pass | cancel kept the task; confirm removed it; Undo on the toast brought it back |
+
+## Further checks
+
+| Test | Result | What was observed |
+|---|---|---|
+| Empty states | Pass | 9 modules checked with no data |
+| Invalid inputs | Pass | bad email dropped, AU date normalised, currency parsed, nameless/duplicate/junk rows rejected with reasons; wrong backup file refused |
+| Timezone handling (interstate clients, daylight saving) | Pass | noon Adelaide = 9:30 am Perth in January and 10:30 am in July; 1 am Sydney in summer lands on the previous day in Perth |
+| Recurring events; month and year transitions | Pass | 31 Jan → 28 Feb (29 Feb in 2028); weekdays skip the weekend across New Year; a fortnightly series expands to 27 dates across 2027; Monday-start weeks |
+| Long task names | Pass | 360-character title truncates cleanly on Today, Tasks and both planner views |
+| Large dataset (3,000 tasks, 400 prospects) | Pass | route render times in ms: /today 547, /tasks/all 720, /planner/month 196, /crm/board 222, /crm/table 196, /planner/year 179 |
+| Failed API request (wrong sign-in) | Pass | real request to the auth server was refused; the app said "That email and password do not match." and stayed usable |
+| Unavailable integrations / offline | Pass | with the network cut, the installed shell reloaded from the service worker and a new task survived a second reload |
+| Accessibility basics | Pass | every visible control on 7 screens has an accessible name; text and pill colour pairs measure text 15.7:1, muted 5.4:1, mutedOnSide 4.9:1, lav 6.7:1, yel 5.4:1, sage 5.7:1, pink 5.4:1, blue 5.9:1 |
+| Keyboard navigation and shortcuts | Pass | G-then-letter navigation, ⌘K palette with typed command, / search, Esc, [ sidebar collapse (236→60 px), Ctrl+Z undo; Tab lands on a BUTTON |
+| Sidebar collapse, inspector resize and preferences persist | Pass | panel dragged from 380 to 501 px and remembered after reload |
+
+Uncaught page errors during the main run: 0

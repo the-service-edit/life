@@ -1,0 +1,19 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import App from './App';
+import { loadStore } from './lib/store';
+import { initSync } from './lib/sync';
+
+async function boot() {
+  await loadStore();
+  createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+  initSync();
+  // Offline app shell. Skipped where service workers are unavailable (some embedded previews).
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (local) { const [store, logic, dates, io] = await Promise.all([import('./lib/store'), import('./lib/logic'), import('./lib/dates'), import('./lib/io')]); (window as any).__life = { ...store, ...logic, ...dates, ...io }; } // test hook, local builds only
+  if ('serviceWorker' in navigator && import.meta.env.PROD && (location.protocol === 'https:' || local)) {
+    try { const { registerSW } = await import('virtual:pwa-register'); registerSW({ immediate: true }); } catch { /* not available */ }
+  }
+}
+boot();

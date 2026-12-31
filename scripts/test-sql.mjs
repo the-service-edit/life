@@ -1,0 +1,58 @@
+// Runs the migration against an in-process Postgres (PGlite) with Supabase's auth stubbed, and checks:
+// idempotency, column coverage, row-level security, last-write-wins, foreign keys and incremental pull.
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import { build } from 'esbuild';
+import { pathToFileURL } from 'node:url';
+await build({ entryPoints: ['src/lib/schema.ts'], bundle: true, format: 'esm', outfile: 'node_modules/.cache/schema.mjs', logLevel: 'silent' });
+const { SCHEMA, SYNCED, snake, tableOf } = await import(pathToFileURL('node_modules/.cache/schema.mjs').href);
+const db = new PGlite(), sql = readFileSync('supabase/migrations/0001_life_2027.sql', 'utf8');
+let pass = 0, fail = 0; const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
+const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222';
+await db.exec(`create schema auth; create table auth.users(id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create role anon nologin; create role authenticated nologin; grant usage on schema public, auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
+  insert into auth.users values ('${A}'), ('${B}');`);
+await db.exec(sql); ok('migration applies', true);
+await db.exec(sql); ok('migration is idempotent (second run)', true);
+const as = async (uid, fn) => { await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${uid}', false);`); try { return await fn(); } finally { await db.exec('reset role;'); } };
+const err = async (fn) => { try { await fn(); return null; } catch (e) { return e; } };
+for (const c of SYNCED) { const cols = new Set((await db.query(`select column_name from information_schema.columns where table_name = $1`, [tableOf(c)])).rows.map((r) => r.column_name)); const need = ['id', 'created_at', 'updated_at', 'deleted_at', 'demo', 'extra', 'user_id', 'synced_at', ...SCHEMA[c].fields.map((f) => snake(f.k))]; const missing = need.filter((k) => !cols.has(k)); if (missing.length) ok(`columns ${tableOf(c)}`, false, missing.join(',')); }
+ok('every app field has a column in every table', fail === 0);
+const cid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', pid = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', tid = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', t0 = '2027-01-01T00:00:00Z';
+await as(A, async () => {
+  await db.query(`insert into life_clients (id, name, updated_at) values ($1, 'CVBS', $2)`, [cid, t0]);
+  await db.query(`insert into life_projects (id, title, client_id, updated_at) values ($1, 'Venue index', $2, $3)`, [pid, cid, t0]);
+  await db.query(`insert into life_tasks (id, title, status, client_id, project_id, date, start, duration, subtasks, updated_at) values ($1, 'Publish record', 'todo', $2, $3, '2027-01-04', 510, 90, '[{"id":"a","title":"x"}]', $4)`, [tid, cid, pid, t0]);
+});
+const owner = (await db.query(`select user_id from life_tasks where id = $1`, [tid])).rows[0]?.user_id;
+ok('user_id defaults to the signed-in user', owner === A);
+const pullA = await as(A, async () => (await db.query(`select public.life_pull(null) j`)).rows[0].j);
+ok('life_pull returns the owner\'s rows', pullA.tables.tasks.length === 1 && pullA.tables.clients.length === 1 && pullA.tables.projects.length === 1 && !!pullA.now);
+const pullB = await as(B, async () => (await db.query(`select public.life_pull(null) j`)).rows[0].j);
+ok('RLS: another user pulls nothing', Object.values(pullB.tables).every((r) => r.length === 0));
+ok('RLS: another user cannot read', (await as(B, async () => (await db.query(`select count(*)::int n from life_tasks`)).rows[0].n)) === 0);
+ok('RLS: another user cannot update', (await as(B, async () => (await db.query(`update life_tasks set title = 'hacked', updated_at = now() where id = $1`, [tid])).affectedRows)) === 0);
+ok('RLS: cannot insert a row owned by someone else', !!(await err(() => as(B, () => db.query(`insert into life_tasks (id, user_id, title, status) values (gen_random_uuid(), $1, 'x', 'todo')`, [A])))));
+await db.exec(`select set_config('request.jwt.claim.sub', '', false)`);
+ok('RLS: anonymous has no access', !!(await err(async () => { await db.exec('set role anon'); try { await db.query('select * from life_tasks'); } finally { await db.exec('reset role'); } })));
+await as(A, () => db.query(`insert into life_tasks (id, title, status, updated_at) values ($1, 'STALE', 'todo', '2026-12-01T00:00:00Z') on conflict (id) do update set title = excluded.title, updated_at = excluded.updated_at`, [tid]));
+ok('last write wins: an older copy does not overwrite', (await db.query(`select title from life_tasks where id = $1`, [tid])).rows[0].title === 'Publish record');
+const before = (await db.query(`select synced_at from life_tasks where id = $1`, [tid])).rows[0].synced_at;
+await new Promise((r) => setTimeout(r, 15));
+await as(A, () => db.query(`insert into life_tasks (id, title, status, updated_at) values ($1, 'Newer', 'done', '2027-01-02T00:00:00Z') on conflict (id) do update set title = excluded.title, status = excluded.status, updated_at = excluded.updated_at`, [tid]));
+const after = (await db.query(`select title, status, synced_at, client_id from life_tasks where id = $1`, [tid])).rows[0];
+ok('last write wins: a newer copy applies', after.title === 'Newer' && after.status === 'done');
+ok('synced_at advances on every accepted write', new Date(after.synced_at) > new Date(before));
+const inc = await as(A, async () => (await db.query(`select public.life_pull($1) j`, [before])).rows[0].j);
+ok('incremental pull returns only what changed', inc.tables.tasks.length === 1 && inc.tables.clients.length === 0);
+const fk = await err(() => as(A, () => db.query(`insert into life_tasks (id, title, status, client_id) values (gen_random_uuid(), 'x', 'todo', gen_random_uuid())`)));
+ok('foreign key: a task cannot point at a client that does not exist', fk?.code === '23503', fk?.code);
+ok('check: invalid status rejected', (await err(() => as(A, () => db.query(`insert into life_tasks (id, title, status) values (gen_random_uuid(), 'x', 'nonsense')`))))?.code === '23514');
+await as(A, () => db.query(`update life_clients set deleted_at = now(), updated_at = now() where id = $1`, [cid]));
+ok('soft delete keeps linked rows intact', (await db.query(`select client_id from life_tasks where id = $1`, [tid])).rows[0].client_id === cid);
+await as(A, () => db.query(`insert into life_settings (user_id, data) values ($1, '{"name":"Mel"}') on conflict (user_id) do update set data = excluded.data, updated_at = now()`, [A]));
+ok('settings round-trip', (await as(A, async () => (await db.query(`select public.life_pull(null) j`)).rows[0].j)).settings?.data?.name === 'Mel');
+await db.exec(readFileSync('supabase/migrations/0001_life_2027_down.sql', 'utf8'));
+ok('down migration removes every life_ object', (await db.query(`select count(*)::int n from information_schema.tables where table_name like 'life_%'`)).rows[0].n === 0);
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

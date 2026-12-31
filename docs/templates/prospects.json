@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Example Brewing Co",
+    "industry": "Brewery",
+    "website": "https://example.com",
+    "location": "Fremantle, WA",
+    "contactName": "Sam Example",
+    "contactRole": "Owner",
+    "email": "sam@example.com",
+    "instagram": "@examplebrewing",
+    "platform": "Mailchimp",
+    "maturity": "basic",
+    "opportunities": "No welcome flow",
+    "painPoints": "List not emailed in months",
+    "mrr": 750,
+    "source": "Research batch",
+    "nextFollowUp": "2027-01-12",
+    "notes": "Replace this object"
+  }
+]

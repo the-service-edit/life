@@ -1,0 +1,22 @@
+-- Removes LIFE / 2027 from the database. Deletes ALL LIFE data. Touches nothing else. Export a backup from the app first.
+drop table if exists public.life_activity cascade;
+drop table if exists public.life_reviews cascade;
+drop table if exists public.life_ai_items cascade;
+drop table if exists public.life_prompts cascade;
+drop table if exists public.life_notes cascade;
+drop table if exists public.life_habits cascade;
+drop table if exists public.life_workouts cascade;
+drop table if exists public.life_plans cascade;
+drop table if exists public.life_savings cascade;
+drop table if exists public.life_expenses cascade;
+drop table if exists public.life_invoices cascade;
+drop table if exists public.life_time_entries cascade;
+drop table if exists public.life_deliverables cascade;
+drop table if exists public.life_events cascade;
+drop table if exists public.life_tasks cascade;
+drop table if exists public.life_projects cascade;
+drop table if exists public.life_goals cascade;
+drop table if exists public.life_clients cascade;
+drop table if exists public.life_settings cascade;
+drop function if exists public.life_pull(timestamptz);
+drop function if exists public.life_touch();
