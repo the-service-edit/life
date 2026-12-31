@@ -19,8 +19,9 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function usePick(onFile: (f: File) => void) {
   const cam = useRef<HTMLInputElement>(null), lib = useRef<HTMLInputElement>(null);
   const on = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); };
-  const inputs = <><input ref={cam} type="file" accept="image/*" capture="user" className="hidden" onChange={on} aria-label="Take a photo" /><input ref={lib} type="file" accept="image/*" className="hidden" onChange={on} aria-label="Choose a photo" /></>;
-  return { inputs, camera: () => cam.current?.click(), library: () => lib.current?.click() };
+  const inputs = <><input ref={cam} type="file" accept="image/*" capture="user" className="hidden" onChange={on} aria-label="Take a photo" /><input ref={lib} type="file" accept="image/*,.heic,.heif" className="hidden" onChange={on} aria-label="Upload a photo" /></>;
+  // camera: straight to the front camera. upload: no "capture", so a phone offers its photo library, the camera or Files.
+  return { inputs, camera: () => cam.current?.click(), upload: () => lib.current?.click() };
 }
 async function savePhoto(date: string, f: File) {
   try { await addPhoto(KIND, date, f); toast(date === today() ? "Today's photo saved" : `Photo saved for ${fmtDate(date, 'short')}`); }
@@ -42,7 +43,7 @@ export function SoberCard() {
   return (
     <div className="card p-3 flex items-center gap-3">
       {pick.inputs}
-      <button className="w-14 h-[74px] rounded-lg overflow-hidden flex-none border border-bd bg-bg2 flex items-center justify-center p-0" onClick={() => (has ? nav('/sober') : pick.camera())} aria-label={has ? "Open today's photo" : "Add today's photo"}>
+      <button className="w-14 h-[74px] rounded-lg overflow-hidden flex-none border border-bd bg-bg2 flex items-center justify-center p-0" onClick={() => (has ? nav('/sober') : pick.upload())} aria-label={has ? "Open today's photo" : "Add today's photo"}>
         {has ? <img src={photoOn(KIND, d)!.thumb} alt="" className="w-full h-full object-cover" /> : <span className="flex flex-col items-center gap-1 muted text-[.72rem] leading-none"><Icon n="image" s={18} />Photo</span>}
       </button>
       <button className="min-w-0 flex-1 text-left bg-transparent border-0 p-0" onClick={() => nav('/sober')}>
@@ -91,7 +92,7 @@ export default function Sober() {
         {s.today === 'af' ? <button className="btn !h-[44px] c-sage !border-transparent" onClick={() => setDay(h, d, null)} aria-pressed="true"><Icon n="check" s={16} />Alcohol-free today</button>
           : <button className="btn pri !h-[44px]" onClick={() => setDay(h, d, 'af')}><Icon n="check" s={16} />Alcohol-free today</button>}
         {hasToday ? <button className="btn !h-[44px]" onClick={() => setOpen(d)}><Icon n="image" s={16} />Today's photo</button>
-          : <><button className="btn !h-[44px]" onClick={pick.camera}><Icon n="image" s={16} />{mob ? 'Take today’s photo' : 'Add today’s photo'}</button>{mob && <button className="btn ghost !h-[44px]" onClick={pick.library}>From library</button>}</>}
+          : <>{mob && <button className="btn !h-[44px]" onClick={pick.camera}><Icon n="image" s={16} />Take photo</button>}<button className="btn !h-[44px]" onClick={pick.upload}><Icon n="upload" s={16} />{mob ? 'Upload photo' : 'Upload today’s photo'}</button></>}
         {s.today !== 'drank' && <button className="btn ghost !h-[44px] muted ml-auto max-md:ml-0" onClick={() => confirmDo({ title: 'Log a drink today?', body: 'Today is marked as a drink day and the run restarts. Every alcohol-free day you have marked still counts in your year.', ok: 'Log it', fn: () => setDay(h, d, 'drank') })}>I drank today</button>}
       </div>
       {s.today === 'drank' && <div className="mt-3 px-3 py-2 rounded-lg c-pink flex items-center gap-2 flex-wrap"><span className="flex-1">Today is logged as a drink day. {plural(s.afYear, 'alcohol-free day')} this year still stand.</span><button className="btn sm" onClick={() => setDay(h, d, null)}>Undo</button></div>}
@@ -119,7 +120,7 @@ export default function Sober() {
     <div className="card p-4">
       <div className="flex items-center gap-2 mb-1"><h3 className="mr-auto">Photos</h3>{photos.length > 1 && <span className="muted text-[.9rem]">{plural(photos.length, 'day')}</span>}</div>
       <div className="faint text-[.8rem] mb-3 flex items-center gap-1.5"><Icon n="lock" s={12} />{photoNote}</div>
-      {photos.length === 0 ? <div className="rounded-lg border border-dashed border-bd p-6 text-center"><div className="font-medium">No photos yet</div><div className="muted mt-1 max-w-[46ch] mx-auto">One photo a day, same spot and light if you can. Skin, eyes and face change slowly, so the difference shows when you compare weeks apart.</div><button className="btn pri mt-3" onClick={pick.camera}><Icon n="image" s={15} />Add today's photo</button></div>
+      {photos.length === 0 ? <div className="rounded-lg border border-dashed border-bd p-6 text-center"><div className="font-medium">No photos yet</div><div className="muted mt-1 max-w-[46ch] mx-auto">One photo a day, same spot and light if you can. Skin, eyes and face change slowly, so the difference shows when you compare weeks apart.</div><div className="flex gap-2 justify-center flex-wrap mt-3">{mob && <button className="btn pri !h-[44px]" onClick={pick.camera}><Icon n="image" s={15} />Take a photo</button>}<button className={`btn !h-[44px] ${mob ? '' : 'pri'}`} onClick={pick.upload}><Icon n="upload" s={15} />Upload a photo</button></div></div>
         : <>
           {photos.length > 1 ? <Compare h={h} photos={photos} /> : <div className="max-w-[420px]"><div className="rounded-xl overflow-hidden bg-bg2 border border-bd" style={{ aspectRatio: '3 / 4' }}><Full date={photos[0].date} className="w-full h-full object-cover" /></div><div className="muted mt-2">Day {dayNo(h, photos[0].date)} · {fmtDate(photos[0].date, 'med')}. Add tomorrow's and you can compare.</div></div>}
           <div className="cap mt-5 mb-2">Every photo</div>
@@ -179,7 +180,7 @@ function Month({ h, y, m, d, photos, onOpen }: { h: Rec; y: number; m: number; d
 }
 
 function DaySheet({ h, date, onClose, onGo, photos }: { h: Rec; date: string; onClose: () => void; onGo: (d: string) => void; photos: PhotoMeta[] }) {
-  const d = today(), st = statusOf(h, date, d), p = photos.find((x) => x.date === date), pick = usePick((f) => savePhoto(date, f)), [note, setNoteText] = useState<string>(h.dayNotes?.[date] || '');
+  const d = today(), mob = useMobile(), st = statusOf(h, date, d), p = photos.find((x) => x.date === date), pick = usePick((f) => savePhoto(date, f)), [note, setNoteText] = useState<string>(h.dayNotes?.[date] || '');
   useEffect(() => { setNoteText(h.dayNotes?.[date] || ''); }, [date]);
   const prev = addDays(date, -1), next = addDays(date, 1);
   const save = async () => { const b = await photoBlob(KIND, date); if (b) download(`alcohol-free-day-${dayNo(h, date)}-${date}.jpg`, b); else toast('The full photo is on your other device and could not be fetched right now.', { kind: 'err' }); };
@@ -190,8 +191,8 @@ function DaySheet({ h, date, onClose, onGo, photos }: { h: Rec; date: string; on
         <div><div className="lbl mb-1.5">This day</div><Seg value={st === 'af' || st === 'drank' ? st : 'none'} onChange={(v) => setDay(h, date, v === 'none' ? null : (v as 'af' | 'drank'))} opts={[['af', 'Alcohol-free'], ['drank', 'Drank'], ['none', 'Not marked']]} label="Mark this day" /></div>
         <div><div className="lbl mb-1.5">Photo</div>
           {p ? <div><div className="rounded-xl overflow-hidden bg-bg2 border border-bd mx-auto" style={{ aspectRatio: `${p.w || 3} / ${p.h || 4}`, maxHeight: '46vh', maxWidth: '100%' }}><Full date={date} className="w-full h-full object-contain" /></div>
-            <div className="flex gap-2 mt-2 flex-wrap"><button className="btn sm" onClick={pick.library}>Replace</button><button className="btn sm" onClick={save}><Icon n="download" s={12} />Save a copy</button><button className="btn sm danger" onClick={() => confirmDo({ title: 'Delete this photo?', body: 'It is removed from this device and from your other devices. This cannot be undone.', ok: 'Delete photo', danger: true, fn: () => { removePhoto(KIND, date); } })}>Delete</button></div></div>
-            : <div className="flex gap-2 flex-wrap"><button className="btn" onClick={pick.camera}><Icon n="image" s={15} />Take a photo</button><button className="btn ghost" onClick={pick.library}>Choose one</button></div>}
+            <div className="flex gap-2 mt-2 flex-wrap"><button className="btn sm" onClick={pick.upload}><Icon n="upload" s={12} />Replace</button><button className="btn sm" onClick={save}><Icon n="download" s={12} />Save a copy</button><button className="btn sm danger" onClick={() => confirmDo({ title: 'Delete this photo?', body: 'It is removed from this device and from your other devices. This cannot be undone.', ok: 'Delete photo', danger: true, fn: () => { removePhoto(KIND, date); } })}>Delete</button></div></div>
+            : <div className="flex gap-2 flex-wrap">{mob && <button className="btn !h-[44px]" onClick={pick.camera}><Icon n="image" s={15} />Take a photo</button>}<button className="btn max-md:!h-[44px]" onClick={pick.upload}><Icon n="upload" s={15} />Upload a photo</button></div>}
         </div>
         <label><span className="lbl">Note</span><textarea className="inp mt-1.5" rows={3} placeholder="How you feel, what helped, what was hard" value={note} onChange={(e) => setNoteText(e.target.value)} onBlur={() => note !== (h.dayNotes?.[date] || '') && setNote(h, date, note)} /></label>
       </div>

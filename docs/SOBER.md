@@ -11,7 +11,7 @@ A daily check-in, the year at a glance, and one photo a day to compare over time
 
 ## Photos
 
-- One photo per day. On a phone the button opens the front camera; "From library" picks an existing photo. Earlier days can take a photo from the calendar.
+- One photo per day. Two buttons wherever a photo can be added: **Take photo** opens the front camera (phone only), **Upload photo** lets you pick an existing one (on a phone: photo library, camera or Files). Earlier days can take a photo from the calendar, and a saved photo can be replaced.
 - Shrunk on the device before saving (long edge 1280 px, JPEG) with a small thumbnail.
 - **Compare:** slider or side by side, any two days, opening on the first photo against the latest. **Play the change** runs through every photo in order.
 - **Private.** When signed in, photos are saved to your own database, readable only by your login, so they survive a lost or wiped phone and show on your other devices. Thumbnails arrive first; a full photo is fetched when it is opened.
@@ -29,7 +29,7 @@ Tracker menu → **Import from Clearing** reads a Clearing "download my data" fi
 
 ## Tests
 
-`npm run test:sober` (Chrome): 40 checks covering set-up, the counting rules, the photo (size, thumbnail, bad files), compare and play, drink days, notes, delete, save a copy, the Clearing import, phone layout, and photo sync between two browser "devices" against a stand-in server. `npm run test:sql` adds 11 checks on the photo table.
+`npm run test:sober` (Chrome): 42 checks covering set-up, the counting rules, the photo (size, thumbnail, bad files), compare and play, drink days, notes, delete, save a copy, the Clearing import, phone layout, and photo sync between two browser "devices" against a stand-in server. `npm run test:sql` adds 11 checks on the photo table.
 
 Not tested: a real iPhone camera, and photo sync with a real login on two real devices.
 

@@ -89,10 +89,10 @@ def main():
             ok('A11. longest run is remembered; future and pre-start days cannot be marked', r['best'] == 6 and r['future'] == 'future' and r['before'] == 'before')
 
             # ── B. the daily photo ────────────────────────────────────────────
-            go(pg, '/sober'); pg.locator('input[aria-label="Choose a photo"]').first.set_input_files('/tmp/p3.jpg'); pg.wait_for_timeout(1500)
+            go(pg, '/sober'); pg.locator('input[aria-label="Upload a photo"]').first.set_input_files('/tmp/p3.jpg'); pg.wait_for_timeout(1500)
             ph = L(pg, "L.listPhotos('sober')")
             ok('B1. today\'s photo is saved, shrunk, with a thumbnail', len(ph) == 1 and ph[0]['date'] == t and max(ph[0]['w'], ph[0]['h']) == 1280 and ph[0]['bytes'] < 400000 and ph[0]['thumb'].startswith('data:image/jpeg') and len(ph[0]['thumb']) < 40000, f"{ph[0]['w']}×{ph[0]['h']}, {ph[0]['bytes'] // 1024} KB, thumbnail {len(ph[0]['thumb']) * 3 // 4 // 1024} KB" if ph else '')
-            pg.locator('input[aria-label="Choose a photo"]').first.set_input_files('/tmp/not-a-photo.jpg'); pg.wait_for_timeout(800)
+            pg.locator('input[aria-label="Upload a photo"]').first.set_input_files('/tmp/not-a-photo.jpg'); pg.wait_for_timeout(800)
             ok('B2. a file that is not a photo is refused with a message, nothing saved', len(L(pg, "L.listPhotos('sober')")) == 1 and pg.get_by_text('could not be read as a photo').count() >= 1)
             # make day one a week ago so earlier days can take photos, then add two through the day sheet
             L(pg, "L.update('habits', L.soberHabit().id, { startDate: L.addDays(L.today(), -7), log: [0,1,2,3,4,5,6,7].map(n => L.addDays(L.today(), -n)) })"); pg.wait_for_timeout(300)
@@ -100,7 +100,7 @@ def main():
                 d = L(pg, f"L.addDays(L.today(), -{n})"); want = int(d[:4]); shown = int(pg.locator('.card h3').filter(has_text=re.compile(r'^\d{4}$')).first.inner_text())
                 if shown != want: pg.get_by_role('button', name='Previous year' if want < shown else 'Next year').click(); pg.wait_for_timeout(200)
                 pg.get_by_role('button', name=re.compile('^' + re.escape(L(pg, f"L.fmtDate('{d}', 'long')")))).first.click(); pg.wait_for_timeout(300)
-                pg.get_by_role('dialog').locator('input[aria-label="Choose a photo"]').set_input_files(f); pg.wait_for_timeout(1300); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+                pg.get_by_role('dialog').locator('input[aria-label="Upload a photo"]').set_input_files(f); pg.wait_for_timeout(1300); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
             ok('B3. photos can be added to earlier days from the calendar', len(L(pg, "L.listPhotos('sober')")) == 3 and pg.get_by_text('8 days').count() >= 0 and L(pg, "L.soberStats(L.soberHabit()).streak") == 8)
             ok('B4. compare opens on first photo against latest', pg.get_by_text('Day 1 ·').count() >= 1 and pg.get_by_text('Day 8 ·').count() >= 1 and pg.get_by_text('7 days apart').count() == 1)
             sl = pg.locator('input[aria-label="Slide between the two photos"]'); sl.fill('20'); pg.wait_for_timeout(150)
@@ -145,7 +145,14 @@ def main():
             # ── E. phone layout ───────────────────────────────────────────────
             ctx, pg = new_page(br, mobile=True); start(pg); pg.get_by_role('button', name='Alcohol-free today').first.click(); pg.wait_for_timeout(200)
             cam = pg.locator('input[aria-label="Take a photo"]').first
-            ok('E1. on a phone the photo button opens the camera', cam.get_attribute('capture') == 'user' and cam.get_attribute('accept') == 'image/*' and pg.get_by_role('button', name='Take today’s photo').count() == 1)
+            upl = pg.locator('input[aria-label="Upload a photo"]').first
+            ok('E1. on a phone there are two buttons: Take photo (camera) and Upload photo (library, camera or files)', cam.get_attribute('capture') == 'user' and upl.get_attribute('capture') is None and upl.get_attribute('accept').startswith('image/*') and pg.get_by_role('button', name='Take photo', exact=True).count() == 1 and pg.get_by_role('button', name='Upload photo', exact=True).count() == 1)
+            with pg.expect_file_chooser() as fc: pg.get_by_role('button', name='Upload photo', exact=True).click()
+            fc.value.set_files('/tmp/p2.jpg'); pg.wait_for_timeout(1300)
+            ok('E1b. Upload photo saves the chosen file as today\'s photo', len(L(pg, "L.listPhotos('sober')")) == 1 and pg.get_by_role('button', name="Today's photo").count() == 1)
+            pg.get_by_role('button', name="Today's photo").click(); pg.wait_for_timeout(300); with_replace = pg.get_by_role('dialog').get_by_role('button', name='Replace').count(); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+            L(pg, "L.removePhoto('sober', L.today())"); pg.wait_for_timeout(400)
+            ok('E1c. a saved photo can be replaced by uploading another', with_replace == 1)
             cam.set_input_files('/tmp/p1.jpg'); pg.wait_for_timeout(1300)
             over = pg.evaluate('document.documentElement.scrollWidth > innerWidth'); small = pg.evaluate("[...document.querySelectorAll('main .card button.btn')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 44 && !e.classList.contains('sm'); }).length")
             go(pg, '/today'); card = pg.locator('.card', has_text='in a row').first; box = card.bounding_box()
@@ -170,7 +177,7 @@ def main():
             a.locator('input[aria-label="Take a photo"]').first.set_input_files('/tmp/p3.jpg'); a.wait_for_timeout(3000)
             a.get_by_role('button', name='Tracker options').click(); a.get_by_role('menuitem', name='Keep photos on this device only').click(); a.wait_for_timeout(250); confirm(a, 'This device only, and erase online copies'); a.wait_for_timeout(1500)
             ok('F6. "this device only" erases the online copies and keeps the photo here', len(SRV['photos']) == 0 and len(L(a, "L.listPhotos('sober')")) == 1 and L(a, 'L.localOnly()'))
-            a.locator('input[aria-label="Choose a photo"]').first.set_input_files('/tmp/p1.jpg'); a.wait_for_timeout(2500)
+            a.locator('input[aria-label="Upload a photo"]').first.set_input_files('/tmp/p1.jpg'); a.wait_for_timeout(2500)
             ok('F7. after that, new photos are not uploaded', len(SRV['photos']) == 0)
             ok('F8. no page errors on either device', not a.errors and not b.errors, '; '.join((a.errors + b.errors)[:3])); ctxA.close(); ctxB.close()
         except Exception as e:
