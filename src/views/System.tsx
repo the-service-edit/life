@@ -112,6 +112,7 @@ const INTEGRATIONS: [string, string, string, string][] = [
   ['Strava', '5', 'Not wired in. A single-athlete Strava API app is possible, but Strava\'s terms restrict what API data may be used for, including AI features. Garmin already covers runs, rides and swims.', ''],
   ['Apple Health', '5', 'Health data is only reachable from a native iOS app with HealthKit entitlement. A web app cannot read it. Export from Health or sync via Garmin instead.', ''],
   ['STRONG (your workout app)', '1', 'Built in. The Fitness section is the STRONG app itself: same screens, routines, logging, history and reports. Bring your history across once with Fitness → More → Settings → Import backup. When signed in, your training data is the same on every device.', '/fitness'],
+  ['Clearing (your 30-day app)', '4', 'Sober → menu → Import from Clearing reads a Clearing data file and brings in its marked days and daily photos. A one-off import, not a live link.', '/sober'],
   ['Claude, Fable, Higgsfield', '4', 'No automation. The AI Workspace tracks the work, stores prompts with versions, and imports research output as CSV or JSON into the CRM.', '/ai'],
   ['AI Chief of Staff (model-generated)', '2', 'Not connected to any model. The briefing, conflict detection, brain-dump sorting and reviews are rule-based from your data. Adding a model needs an API key held in a server function, never in the browser.', ''],
   ['GitHub', '5', 'No link needed inside the app. Used only to host and deploy it.', ''],

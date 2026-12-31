@@ -14,7 +14,7 @@ export const extras: Partial<Record<Coll, (p: { rec: Rec }) => ReactNode>> = {};
 export const NAV: { g: string; items: [string, string, string][] }[] = [
   { g: 'Workspace', items: [['/today', 'Today', 'today'], ['/planner', 'Planner', 'calendar'], ['/tasks', 'Tasks', 'tasks'], ['/inbox', 'Inbox', 'inbox'], ['/goals', 'Goals', 'goals']] },
   { g: 'The Service Edit', items: [['/crm', 'CRM', 'crm'], ['/clients', 'Clients', 'clients'], ['/projects', 'Projects', 'projects'], ['/finance', 'Finance', 'finance'], ['/ai', 'AI Workspace', 'ai']] },
-  { g: 'Personal', items: [['/fitness', 'Fitness', 'fitness'], ['/notes', 'Notes', 'notes'], ['/personal', 'Personal planning', 'personal'], ['/reviews', 'Reviews', 'reviews']] },
+  { g: 'Personal', items: [['/sober', 'Sober', 'drop'], ['/fitness', 'Fitness', 'fitness'], ['/notes', 'Notes', 'notes'], ['/personal', 'Personal planning', 'personal'], ['/reviews', 'Reviews', 'reviews']] },
   { g: 'System', items: [['/settings', 'Settings', 'settings'], ['/integrations', 'Integrations', 'plug']] },
 ];
 export const pageName = (path: string) => { if (path === '/more') return { group: '', label: 'More' }; if (path === '/business') return { group: '', label: 'The Service Edit' }; for (const g of NAV) for (const [p, l] of g.items) if (path === p || path.startsWith(p + '/')) return { group: g.g, label: l }; return { group: 'Workspace', label: 'Today' }; };

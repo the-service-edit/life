@@ -71,6 +71,27 @@ await as(A, () => db.query(`insert into life_fitness_photos (key, mime, data, by
 ok('fitness photos: one row per photo, re-upload replaces', (await db.query(`select data from life_fitness_photos`)).rows.length === 1);
 ok('fitness photos: another user sees nothing', (await as(B, async () => (await db.query(`select count(*)::int n from life_fitness_photos`)).rows[0].n)) === 0);
 ok('fitness: bad version rejected', (await err(() => as(B, () => db.query(`insert into life_fitness_db (version, data) values (0, 'x')`))))?.code === '23514');
+// ── 0003: dated photos ──
+const sql3 = readFileSync('supabase/migrations/0003_photos.sql', 'utf8');
+await db.exec(sql3); await db.exec(sql3); ok('photos migration applies and is idempotent', true);
+const up = (uid, date, data, at) => as(uid, () => db.query(`insert into life_photos (kind, date, mime, thumb, data, bytes, updated_at) values ('sober', $1, 'image/jpeg', 't', $2, 4, $3) on conflict (user_id, kind, date) do update set data = excluded.data, thumb = excluded.thumb, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`, [date, data, at]));
+await up(A, '2027-01-01', 'ONE', '2027-01-01T07:00:00Z');
+ok('photos: owner is set from the login', (await db.query(`select user_id from life_photos`)).rows[0].user_id === A);
+await up(A, '2027-01-01', 'TWO', '2027-01-01T08:00:00Z');
+ok('photos: one photo per day, a newer one replaces it', (await db.query(`select data from life_photos`)).rows.length === 1 && (await db.query(`select data from life_photos`)).rows[0].data === 'TWO');
+await up(A, '2027-01-01', 'OLD', '2027-01-01T06:00:00Z');
+ok('photos: an older copy from another device does not overwrite', (await db.query(`select data from life_photos`)).rows[0].data === 'TWO');
+const s1 = (await db.query(`select synced_at from life_photos`)).rows[0].synced_at; await up(A, '2027-01-02', 'DAY2', '2027-01-02T07:00:00Z');
+ok('photos: incremental pull sees only what changed', (await as(A, async () => (await db.query(`select date from life_photos where synced_at > $1`, [s1])).rows.length)) === 1);
+ok('photos: another user sees nothing', (await as(B, async () => (await db.query(`select count(*)::int n from life_photos`)).rows[0].n)) === 0);
+ok('photos: another user cannot delete', (await as(B, async () => (await db.query(`delete from life_photos`)).affectedRows)) === 0);
+await up(B, '2027-01-01', 'THEIRS', '2027-01-01T07:00:00Z');
+ok('photos: two users can each have the same day', (await db.query(`select count(*)::int n from life_photos where date = '2027-01-01'`)).rows[0].n === 2);
+await db.exec(`select set_config('request.jwt.claim.sub', '', false)`);
+ok('photos: anonymous has no access', !!(await err(async () => { await db.exec('set role anon'); try { await db.query('select * from life_photos'); } finally { await db.exec('reset role'); } })));
+ok('photos: owner can erase their own', (await as(A, async () => (await db.query(`delete from life_photos where kind <> ''`)).affectedRows)) === 2 && (await db.query(`select count(*)::int n from life_photos`)).rows[0].n === 1);
+await db.exec(readFileSync('supabase/migrations/0003_photos_down.sql', 'utf8'));
+ok('photos down migration removes the table', (await db.query(`select count(*)::int n from information_schema.tables where table_name = 'life_photos'`)).rows[0].n === 0);
 await db.exec(readFileSync('supabase/migrations/0002_fitness_sync_down.sql', 'utf8'));
 ok('fitness down migration removes both tables', (await db.query(`select count(*)::int n from information_schema.tables where table_name like 'life_fitness%'`)).rows[0].n === 0);
 await db.exec(readFileSync('supabase/migrations/0001_life_2027_down.sql', 'utf8'));

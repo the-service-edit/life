@@ -165,23 +165,27 @@ def t12(pg):
     go(pg, '/fitness', 900)
     plan = L(pg, "L.list('workouts').find(w => w.title === 'Acceptance lift' && w.date === L.today())"); assert plan and plan['status'] == 'planned' and plan['type'] == 'strength', f'routine day not on the calendar: {plan}'
     # complete: start it from STRONG's home, log a set, finish
-    f.get_by_role('button', name='Start', exact=True).first.click(); pg.wait_for_timeout(800)
+    f.get_by_role('button', name='Start', exact=True).first.click(); pg.wait_for_timeout(900)
+    ws = f.locator('div:has(> div > h2:text-is("Weigh in"))').last; assert ws.count() == 1, 'a workout should open with the weigh-in'
+    ws.locator('input').fill('72.4'); ws.get_by_role('button', name='Save and start').click(); pg.wait_for_timeout(600); assert f.locator('h2:text-is("Weigh in")').count() == 0
     nums = f.locator('input[inputmode]'); nums.nth(0).fill('60'); nums.nth(1).fill('5'); f.get_by_role('button', name='✓').first.click(); pg.wait_for_timeout(500)
     assert 'RESTING' in f.inner_text().upper(); f.get_by_role('button', name='Skip').click(); pg.wait_for_timeout(200)
     f.get_by_role('button', name='Finish', exact=True).click(); pg.wait_for_timeout(400); f.get_by_role('button', name='Save workout').click(); pg.wait_for_timeout(800)
     assert f.get_by_text('Workout complete').count() == 1; f.get_by_role('button', name='Done', exact=True).click(); pg.wait_for_timeout(1200)
     done = L(pg, "L.list('workouts').filter(w => w.title === 'Acceptance lift' && w.date === L.today())"); assert len(done) == 1 and done[0]['status'] == 'done' and done[0]['id'] == plan['id'] and done[0]['externalId'].startswith('strong:'), done
-    return 'run planned for tomorrow 6am from quick capture; a STRONG routine put on today showed as planned on the calendar, was started, a set logged (rest timer ran), finished, and the same calendar entry turned done'
+    return 'run planned for tomorrow 6am from quick capture; a STRONG routine put on today showed as planned on the calendar, was started (weigh-in asked first, 72.4 kg logged), a set logged (rest timer ran), finished, and the same calendar entry turned done'
 
 @test('Workflow', '13. Workout history and calendar update')
 def t13(pg):
     go(pg, '/fitness/history', 900); f = pg.locator('.strong-frame.main'); assert f.get_by_text('Acceptance lift').count() >= 1 and f.get_by_text('1 sets').count() >= 1
     it = L(pg, "L.itemsBetween(L.today(), L.today()).find(i => i.title === 'Acceptance lift')"); assert it and it['done'], it
     assert L(pg, "L.weekTraining().done") >= 1
-    go(pg, '/fitness/progress', 900); assert f.get_by_text('Back Squat').count() >= 1
+    go(pg, '/fitness/progress', 900); assert f.get_by_text('Back Squat').count() >= 1 and '72.4 kg' in f.inner_text(), 'weigh-in should show under Bodyweight'
+    go(pg, '/fitness', 700); f.get_by_role('button', name='Start blank workout').click(); pg.wait_for_timeout(800); assert f.locator('h2:text-is("Weigh in")').count() == 0, 'second workout of the day should not ask again'
+    f.get_by_role('button', name='Finish', exact=True).click(); pg.wait_for_timeout(300); f.get_by_text('Discard workout').click(); pg.wait_for_timeout(600)
     go(pg, '/planner/day', 600); assert pg.get_by_text('Acceptance lift').count() >= 1
     go(pg, '/planner/day?d=' + L(pg, "L.addDays(L.today(), 7)"), 600); nxt = L(pg, "L.list('workouts').find(w => w.title === 'Acceptance lift' && w.date === L.addDays(L.today(), 7))"); assert nxt and nxt['status'] == 'planned', nxt
-    return 'session is in Fitness history and progress, counted in this week\'s training, ticked on today\'s Planner, and next week\'s routine day is already planned'
+    return 'session is in Fitness history and progress with the weigh-in under Bodyweight, a second workout the same day did not ask again, counted in this week\'s training, ticked on today\'s Planner, and next week\'s routine day is already planned'
 
 @test('Workflow', '14. Create an AI work item')
 def t14(pg):
@@ -324,14 +328,14 @@ def x8(br):
 @test('Also tested', 'Accessibility basics')
 def x9(pg):
     bad = {}
-    for r in ['/today', '/tasks/all', '/crm/board', '/planner/week', '/fitness', '/settings?tab=general', '/finance']:
+    for r in ['/today', '/tasks/all', '/crm/board', '/planner/week', '/fitness', '/sober', '/settings?tab=general', '/finance']:
         go(pg, r, 300)
         n = pg.evaluate("""[...document.querySelectorAll('button, a, input, select, textarea')].filter(e => e.offsetParent && !(e.innerText || '').trim() && !e.getAttribute('aria-label') && !e.getAttribute('title') && !e.getAttribute('placeholder') && !(e.id && document.querySelector('label[for="' + e.id + '"]')) && !e.closest('label') && e.type !== 'hidden').length""")
         if n: bad[r] = n
     cr = pg.evaluate("""(() => { const lum = c => { const [r, g, b] = c.match(/\\d+/g).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; }; const cs = getComputedStyle(document.documentElement); const d = document.createElement('div'); document.body.append(d); const rgb = v => { d.style.color = cs.getPropertyValue(v); return getComputedStyle(d).color; }; const ratio = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }; const out = { text: ratio('--tx', '--bg'), muted: ratio('--tx2', '--bg'), mutedOnSide: ratio('--tx2', '--side'), lav: ratio('--lav-t', '--lav'), yel: ratio('--yel-t', '--yel'), sage: ratio('--sage-t', '--sage'), pink: ratio('--pink-t', '--pink'), blue: ratio('--blue-t', '--blue') }; d.remove(); return out; })()""")
     low = {k: round(v, 2) for k, v in cr.items() if v < 4.5}
     assert not bad and not low, f'unnamed controls {bad}; contrast below 4.5:1 {low}'
-    return 'every visible control on 7 screens has an accessible name; text and pill colour pairs measure ' + ', '.join(f'{k} {v:.1f}:1' for k, v in cr.items())
+    return 'every visible control on 8 screens has an accessible name; text and pill colour pairs measure ' + ', '.join(f'{k} {v:.1f}:1' for k, v in cr.items())
 
 @test('Also tested', 'Keyboard navigation and shortcuts')
 def x10(pg):

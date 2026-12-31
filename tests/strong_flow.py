@@ -92,7 +92,8 @@ def main():
 
             # ── B. log a workout ──────────────────────────────────────────────
             before = L(pg, "({ done: L.weekTraining().done, n: L.list('workouts').length })")
-            pg.get_by_role('button', name='Start blank workout').click(); pg.wait_for_timeout(700)
+            pg.get_by_role('button', name='Start blank workout').click(); pg.wait_for_timeout(900)
+            ok('B0. no weigh-in prompt when today\'s weight is already logged (the imported data has one for today)', pg.locator('.strong-frame.main').locator('h2:text-is("Weigh in")').count() == 0)
             pg.get_by_text('＋ Add exercise').click(); pg.wait_for_timeout(600)
             body = pg.locator('.strong-frame.main')
             sheet = body.locator('div:has(> div > h2:text-is("Choose exercise"))').last

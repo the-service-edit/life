@@ -14,6 +14,7 @@ Home, Food, Routines, Progress and More tabs; workout logging with previous sets
 | **Calendar link** | Finished workouts and Garmin activities appear as done sessions on Today, the Planner, Goals and Reviews. Routines with a weekday appear as planned sessions for the next two weeks and turn done when logged. One direction only: STRONG is the source. |
 | **Wide screens** | Beside the app column, History, Progress and Reports show at the same time when there is room (one, two or three panes). |
 | **Phone** | Fitness opens full screen with STRONG's own header and tab bar, plus a button back to LIFE. |
+| **Weigh-in** | Starting a workout asks for your bodyweight first, once a day, showing the last reading. It is saved to STRONG's own bodyweight log (Progress → Bodyweight). Skippable; switch it off in Fitness → More → Settings. |
 | **Colours** | LIFE's palette by default. Fitness → More → Settings → Colours switches to STRONG's original navy. |
 
 ## Bringing your history across (once)

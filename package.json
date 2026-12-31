@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "LIFE / 2027 — personal operating system for Mel Cox (The Service Edit)",
+  "description": "LIFE / 2027 \u2014 personal operating system for Mel Cox (The Service Edit)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -12,7 +12,8 @@
     "test:sql": "node scripts/test-sql.mjs",
     "test:e2e": "python3 tests/e2e.py",
     "test:strong": "node scripts/test-strong.mjs",
-    "test:fitness": "python3 tests/strong_flow.py"
+    "test:fitness": "python3 tests/strong_flow.py",
+    "test:sober": "python3 tests/sober_flow.py"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.2",

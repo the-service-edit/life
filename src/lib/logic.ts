@@ -1,5 +1,6 @@
 // Derived views and domain actions. Everything here is computed from recorded data — nothing is invented.
 import { action, create, get, list, settings, toastUndo, update, nowIso } from './store';
+import { soberDays } from './sober';
 import type { Coll, Rec } from './schema';
 import { addDays, addMonths, convertZone, diffDays, dow, fmtDate, fmtDur, fmtTime, getTz, inRange, isoDay, monthEnd, monthStart, nextOccurrence, nowMin, occursOn, quarterEnd, quarterStart, today, tzAbbr, weekStart, yearEnd, yearStart } from './dates';
 
@@ -152,6 +153,7 @@ export function measured(kind: string, a: string, b: string, goalId?: string): n
     case 'won': return list('prospects').filter((p) => /^won$/i.test(p.stage || '') && inRange(isoDay(p.stageChangedAt || p.updatedAt), a, b)).length;
     case 'revenue': return sum(list('invoices').filter((i) => i.status === 'paid' && inRange(i.paidOn, a, b)), (i) => num(i.amount));
     case 'workouts': return list('workouts').filter((w) => w.status === 'done' && inRange(w.date, a, b)).length;
+    case 'sober': return soberDays(a, b);
   }
   return 0;
 }

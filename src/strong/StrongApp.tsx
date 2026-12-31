@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import { api, initData, type Settings } from './api';
-import { setUnits, cx, fmtDate, fmtTime } from './util';
+import { setUnits, getUnits, cx, fmtDate, fmtTime, fmtWeight, inKg, todayISO } from './util';
 import { Home } from './screens/Home';
 import { Nutrition } from './screens/Nutrition';
 import { History, WorkoutDetail } from './screens/History';
@@ -22,7 +22,7 @@ import { TriathlonPink } from './screens/TriathlonPink';
 import { SettingsScreen } from './screens/Settings';
 import { WorkoutScreen } from './screens/Workout';
 import { RestTimerBar } from './components/RestTimer';
-import { Spinner, Card, Button, Seg } from './components/ui';
+import { Spinner, Card, Button, Seg, Sheet, Field, TextInput } from './components/ui';
 import { showToast, ToastHost } from './components/Toast';
 import { check, getStash, photoStore, prepare, quiet, resolve, setRemote, start, supabaseRemote, useCloud } from './cloud';
 import { mirrorToLife } from './bridge';
@@ -42,6 +42,8 @@ function bootData(): Promise<void> {
 }
 const mirror = () => { try { mirrorToLife(); } catch { /* the calendar link must never get in the way of training */ } };
 
+const WEIGH_KEY = 'life2027.strongWeighIn';
+const weighOn = () => { try { return localStorage.getItem(WEIGH_KEY) !== '0'; } catch { return true; } };
 const LOOK_KEY = 'life2027.strongLook';
 type Look = 'life' | 'strong';
 const readLook = (): Look => { try { return localStorage.getItem(LOOK_KEY) === 'strong' ? 'strong' : 'life'; } catch { return 'life'; } };
@@ -76,6 +78,7 @@ export default function StrongApp() {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [showWorkout, setShowWorkout] = useState(false);
   const [rev, setRev] = useState(0); // bumps when data changed underneath the screens
+  const [weigh, setWeigh] = useState<{ last: { date: string; weight: number } | null } | null>(null);
   const [look, setLookState] = useState<Look>(readLook);
   const setLook = (l: Look) => { setLookState(l); try { localStorage.setItem(LOOK_KEY, l); } catch { /* not remembered */ } };
   const scroller = useRef<HTMLDivElement>(null), [wrap, width] = useWidth();
@@ -126,8 +129,13 @@ export default function StrongApp() {
 
   // Never silently orphan an in-progress workout: resume it instead of stacking a new one.
   function guardActive(): boolean { if (!activeId) return true; setShowWorkout(true); return false; }
-  async function startTemplate(id: number) { if (!guardActive()) return; const w = await api.templates.start(id); setActiveId(w.id); setShowWorkout(true); }
-  async function startBlank() { if (!guardActive()) return; const w = await api.workouts.create(); setActiveId(w.id); setShowWorkout(true); }
+  // LIFE: every workout opens with a weigh-in, unless today's weight is already logged or the prompt is switched off.
+  async function askWeight() {
+    if (!weighOn()) return;
+    try { const all = await api.bodyweight.list(), t = todayISO(); if (all.some((b) => b.date === t)) return; setWeigh({ last: all.length ? all[all.length - 1] : null }); } catch { /* never block the workout */ }
+  }
+  async function startTemplate(id: number) { if (!guardActive()) return; const w = await api.templates.start(id); setActiveId(w.id); setShowWorkout(true); void askWeight(); }
+  async function startBlank() { if (!guardActive()) return; const w = await api.workouts.create(); setActiveId(w.id); setShowWorkout(true); void askWeight(); }
   function workoutDone() {
     setActiveId(null); setShowWorkout(false);
     quiet(() => api.backup.cloud.now(true)).catch(() => {}); // safeguard the just-finished session
@@ -208,6 +216,7 @@ export default function StrongApp() {
         {/* active workout overlay */}
         {showWorkout && activeId && <WorkoutScreen workoutId={activeId} onDone={workoutDone} onMinimize={() => setShowWorkout(false)} muscles={muscles} equipment={equipment} />}
         <RestTimerBar />
+        {weigh && <WeighIn last={weigh.last} onClose={(saved) => { setWeigh(null); if (saved) setRev((x) => x + 1); }} />}
         <ToastHost />
       </div>
 
@@ -281,8 +290,24 @@ function ConflictCard() {
   );
 }
 
+function WeighIn({ last, onClose }: { last: { date: string; weight: number } | null; onClose: (saved: boolean) => void }) {
+  const [v, setV] = useState(''), [busy, setBusy] = useState(false), n = Number(v.replace(',', '.'));
+  const save = async () => { setBusy(true); try { await api.bodyweight.add(todayISO(), inKg(n) as number); showToast(`Weight logged: ${fmtWeight(inKg(n))}`, 'ok'); onClose(true); } catch (e: any) { showToast(e?.message || 'Enter a valid weight'); setBusy(false); } };
+  return (
+    <Sheet open onClose={() => onClose(false)} title="Weigh in">
+      <p className="text-[13px] text-mut mb-4">Your weight before this workout.{last ? ` Last time: ${fmtWeight(last.weight)} on ${fmtDate(last.date)}.` : ''}</p>
+      <Field label={`Bodyweight (${getUnits()})`}>
+        <TextInput autoFocus inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} placeholder={last ? fmtWeight(last.weight, false) : '0.0'} onKeyDown={(e) => { if (e.key === 'Enter' && n > 0) void save(); }} />
+      </Field>
+      <Button className="w-full" disabled={busy || !(n > 0)} onClick={save}>Save and start</Button>
+      <button onClick={() => onClose(false)} className="w-full mt-3 text-mut text-[14px] font-medium py-2 active:opacity-60">Skip today</button>
+      <p className="text-[12px] text-dim mt-3 text-center">Shows on Progress → Bodyweight. Turn this prompt off in Settings.</p>
+    </Sheet>
+  );
+}
+
 function LifeCard({ look, setLook, signedIn }: { look: Look; setLook: (l: Look) => void; signedIn: boolean }) {
-  const cloud = useCloud(), [stashed, setStashed] = useState<{ bytes: Uint8Array; from: string; at: string } | null>(null);
+  const cloud = useCloud(), [stashed, setStashed] = useState<{ bytes: Uint8Array; from: string; at: string } | null>(null), [weighAsk, setWeighAsk] = useState(weighOn);
   useEffect(() => { getStash().then(setStashed).catch(() => {}); }, [cloud.status]);
   const line = !signedIn ? 'Your training data is only on this device. Sign in to LIFE to keep your Mac and iPhone the same.'
     : cloud.status === 'conflict' ? 'Two devices changed your data. Choose which copy to keep at the top of the Home tab.'
@@ -300,6 +325,11 @@ function LifeCard({ look, setLook, signedIn }: { look: Look; setLook: (l: Look) 
           {stashed && <Button small kind="ghost" onClick={saveStash}>Save the copy set aside ({stashed.from}, {fmtDate(stashed.at)})</Button>}
         </div>
         <p className="text-[12.5px] text-mut leading-relaxed mt-3">Finished workouts and Garmin activities show on LIFE's Today, Planner and Goals automatically.</p>
+      </Card>
+      <Card className="p-4">
+        <div className="text-[14px] font-semibold mb-1">Weigh-in</div>
+        <p className="text-[12.5px] text-mut leading-relaxed mb-2">Ask for your bodyweight when a workout starts (once a day).</p>
+        <Seg value={weighAsk ? 'on' : 'off'} onChange={(x) => { try { localStorage.setItem(WEIGH_KEY, x === 'on' ? '1' : '0'); } catch { /* not remembered */ } setWeighAsk(x === 'on'); }} options={[{ value: 'on', label: 'Ask each workout' }, { value: 'off', label: 'Off' }]} />
       </Card>
       <Card className="p-4">
         <div className="text-[14px] font-semibold mb-2">Colours</div>

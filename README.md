@@ -8,11 +8,11 @@ Built for one person. Not a template.
 
 | | |
 |---|---|
-| **Complete and tested** | App shell (sidebar, resizable inspector, command palette, quick capture, focus mode, undo, dark mode). Today, Planner (day, week, month, quarter, year), Tasks, Goals, CRM, Clients, Projects, Finance, Fitness (the STRONG workout app itself, see [docs/FITNESS.md](docs/FITNESS.md)), AI Workspace, Notes, Personal planning, Reviews, Settings, Integrations. Local storage that survives reloads and works offline. Backup, CSV, calendar (.ics) and prospect import. Database schema, row-level security and sync rules (tested on Postgres 17). |
+| **Complete and tested** | App shell (sidebar, resizable inspector, command palette, quick capture, focus mode, undo, dark mode). Today, Planner (day, week, month, quarter, year), Tasks, Goals, CRM, Clients, Projects, Finance, Sober (alcohol-free tracker with a daily photo, see [docs/SOBER.md](docs/SOBER.md)), Fitness (the STRONG workout app itself, see [docs/FITNESS.md](docs/FITNESS.md)), AI Workspace, Notes, Personal planning, Reviews, Settings, Integrations. Local storage that survives reloads and works offline. Backup, CSV, calendar (.ics) and prospect import. Database schema, row-level security and sync rules (tested on Postgres 17). |
 | **Built, needs one step from you** | Cross-device sync and the live TSE CRM link. Both need the migration applied to your Supabase project and your first sign-in. Until then the app runs in device-only mode. |
 | **Not built** | Live Google Calendar sync, push notifications, model-generated AI briefing, file uploads (attachments are links), a native Mac wrapper. Each is listed with the reason in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) and under Known limitations below. |
 
-Test evidence: [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md) (31 browser tests through the real interface), `npm run test:sql` (32 database tests), `npm run test:strong` (260 Fitness engine and sync-rule tests) and `npm run test:fitness` (21 end-to-end Fitness tests).
+Test evidence: [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md) (31 browser tests through the real interface), `npm run test:sql` (43 database tests), `npm run test:strong` (260 Fitness engine and sync-rule tests), `npm run test:fitness` (22 end-to-end Fitness tests) and `npm run test:sober` (40 end-to-end tracker tests).
 
 ## Why it is built this way
 
@@ -32,6 +32,7 @@ npm run preview        # serve the build on http://127.0.0.1:4173
 npm run test:sql       # database migration, security and sync-rule tests (in-process Postgres)
 npm run test:strong    # the STRONG engine's own tests plus the Fitness sync rules (Node)
 npm run test:fitness   # Fitness end to end in Chrome, including a backup from the original STRONG build (see the header of tests/strong_flow.py)
+npm run test:sober     # the alcohol-free tracker end to end in Chrome
 npm run test:e2e       # 31 acceptance tests in Chrome (needs: pip install playwright, a local Chrome, and `npm run preview` running)
 npm run schema         # regenerate the migration and schema docs after editing src/lib/schema.ts
 ```
@@ -50,11 +51,11 @@ With no variables set, the app still runs fully in device-only mode, and a proje
 
 ## Database setup (once)
 
-1. Apply `supabase/migrations/0001_life_2027.sql` to the project (SQL editor, or `supabase db push`). It only creates `life_*` tables, one trigger function and one read function. It does not read, change or drop anything else, and is safe to run twice. Then apply `0002_fitness_sync.sql` the same way (two more `life_` tables for Fitness sync).
+1. Apply `supabase/migrations/0001_life_2027.sql` to the project (SQL editor, or `supabase db push`). It only creates `life_*` tables, one trigger function and one read function. It does not read, change or drop anything else, and is safe to run twice. Then apply `0002_fitness_sync.sql` and `0003_photos.sql` the same way (three more `life_` tables: Fitness sync and dated photos).
 2. Open the app, choose **Sign in to sync**, and use the existing Supabase login.
 3. Anything already entered on the device uploads. Signing in on a second device downloads it.
 
-To remove everything LIFE created: `0002_fitness_sync_down.sql`, then `0001_life_2027_down.sql` (export a backup first).
+To remove everything LIFE created: `0003_photos_down.sql`, `0002_fitness_sync_down.sql`, then `0001_life_2027_down.sql` (export a backup first).
 
 ### How sync behaves
 

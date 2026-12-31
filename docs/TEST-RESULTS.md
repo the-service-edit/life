@@ -1,6 +1,6 @@
 # Functional test results
 
-Run 01 Jan 2027 06:56 (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **31 of 31 passed.**
+Run 01 Jan 2027 07:37 (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **31 of 31 passed.**
 
 These are automated browser tests in viewport emulation. They are not real-device tests: nothing here was run on a physical Mac or iPhone. See the README for what still needs your hands.
 
@@ -20,8 +20,8 @@ These are automated browser tests in viewport emulation. They are not real-devic
 | 9. Create a recurring client deliverable | Pass | marking it live kept the delivered record and scheduled next month |
 | 10. Record client time and calculate the effective hourly rate | Pass | $1,000 ex GST over 2h shown as $500/h; the $100 GST was not counted as revenue |
 | 11. Record an invoice; invoiced vs received kept separate | Pass | sent raised Invoiced only; paid raised Received by $2,000 and GST collected by $200 (held separately) |
-| 12. Schedule and complete a workout | Pass | run planned for tomorrow 6am from quick capture; a STRONG routine put on today showed as planned on the calendar, was started, a set logged (rest timer ran), finished, and the same calendar entry turned done |
-| 13. Workout history and calendar update | Pass | session is in Fitness history and progress, counted in this week's training, ticked on today's Planner, and next week's routine day is already planned |
+| 12. Schedule and complete a workout | Pass | run planned for tomorrow 6am from quick capture; a STRONG routine put on today showed as planned on the calendar, was started (weigh-in asked first, 72.4 kg logged), a set logged (rest timer ran), finished, and the same calendar entry turned done |
+| 13. Workout history and calendar update | Pass | session is in Fitness history and progress with the weigh-in under Bodyweight, a second workout the same day did not ask again, counted in this week's training, ticked on today's Planner, and next week's routine day is already planned |
 | 14. Create an AI work item | Pass |  |
 | 15. Convert a note into a task | Pass | task landed in the Inbox; the note is kept and linked to it |
 | 16. Generate a weekly review from recorded activity | Pass | summary counted 3 tasks, 1 workout, 285 min logged and $3000 received from the steps above |
@@ -39,10 +39,10 @@ These are automated browser tests in viewport emulation. They are not real-devic
 | Timezone handling (interstate clients, daylight saving) | Pass | noon Adelaide = 9:30 am Perth in January and 10:30 am in July; 1 am Sydney in summer lands on the previous day in Perth |
 | Recurring events; month and year transitions | Pass | 31 Jan → 28 Feb (29 Feb in 2028); weekdays skip the weekend across New Year; a fortnightly series expands to 26 dates across 2027; Monday-start weeks |
 | Long task names | Pass | 360-character title truncates cleanly on Today, Tasks and both planner views |
-| Large dataset (3,000 tasks, 400 prospects) | Pass | route render times in ms: /today 540, /tasks/all 1383, /planner/month 134, /crm/board 253, /crm/table 286, /planner/year 147 |
+| Large dataset (3,000 tasks, 400 prospects) | Pass | route render times in ms: /today 544, /tasks/all 1216, /planner/month 117, /crm/board 232, /crm/table 256, /planner/year 151 |
 | Failed API request (wrong sign-in) | Pass | real request to the auth server was refused; the app said "That email and password do not match." and stayed usable |
 | Unavailable integrations / offline | Pass | with the network cut, the installed shell reloaded from the service worker and a new task survived a second reload |
-| Accessibility basics | Pass | every visible control on 7 screens has an accessible name; text and pill colour pairs measure text 15.7:1, muted 5.4:1, mutedOnSide 4.9:1, lav 6.7:1, yel 5.4:1, sage 5.7:1, pink 5.4:1, blue 5.9:1 |
+| Accessibility basics | Pass | every visible control on 8 screens has an accessible name; text and pill colour pairs measure text 15.7:1, muted 5.4:1, mutedOnSide 4.9:1, lav 6.7:1, yel 5.4:1, sage 5.7:1, pink 5.4:1, blue 5.9:1 |
 | Keyboard navigation and shortcuts | Pass | G-then-letter navigation, ⌘K palette with typed command, / search, Esc, [ sidebar collapse (236→60 px), Ctrl+Z undo; Tab lands on a BUTTON |
 | Sidebar collapse, inspector resize and preferences persist | Pass | panel dragged from 380 to 501 px and remembered after reload |
 

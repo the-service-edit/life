@@ -45,7 +45,7 @@ export const SCHEMA = {
     f('start', 'Starts', 'date'), f('targetDate', 'Target date', 'date'),
     f('description', 'Description', 'long'), f('why', 'Why this matters to me', 'long'),
     sel('kind', 'Type', [['measurable', 'Measurable'], ['qualitative', 'Qualitative']], { group: 'Measurement' }),
-    sel('measure', 'Progress comes from', [['manual', 'I update it'], ['tasks', 'Completed linked tasks'], ['outreach', 'Prospects contacted'], ['won', 'Prospects won'], ['revenue', 'Revenue received (ex GST)'], ['workouts', 'Workouts completed']]),
+    sel('measure', 'Progress comes from', [['manual', 'I update it'], ['tasks', 'Completed linked tasks'], ['outreach', 'Prospects contacted'], ['won', 'Prospects won'], ['revenue', 'Revenue received (ex GST)'], ['workouts', 'Workouts completed'], ['sober', 'Alcohol-free days']]),
     f('metric', 'Target metric'), f('unit', 'Unit'), f('startValue', 'Starting value', 'num'), f('currentValue', 'Current value', 'num'), f('targetValue', 'Target value', 'num'),
     sel('health', 'How it is going', ['not started', 'underway', 'on track', 'needs attention', 'achieved']),
     f('reviewNotes', 'Review notes and reflection', 'long', { group: 'Review' }), f('history', 'Progress history', 'json', { hide: true }),

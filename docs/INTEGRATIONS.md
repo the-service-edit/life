@@ -23,6 +23,7 @@ Each integration is in exactly one of five states. Nothing is simulated: if it s
 | Garmin | 2 | Arrives through Fitness exactly as in the STRONG app: the hourly `data/sync.json` from your private Garmin sync repo (repo name and read-only token, entered once, or carried across in a STRONG backup) plus file import. Runs, swims, steps and sleep show in Fitness; activities are mirrored onto Today and the Planner. |
 | Strava | 5 | Not wired in. A single-athlete API app is possible, but Strava's API terms restrict use of API data, including in AI features. Garmin already covers runs, rides and swims. |
 | STRONG (Ironlog) | 1 | Built in. The Fitness section is the STRONG app's own code. History comes across once with a STRONG backup file; after that, training data syncs between signed-in devices. See [FITNESS.md](FITNESS.md). |
+| Clearing (30-day app) | 4 | Sober → menu → Import from Clearing reads a Clearing data file: marked days and daily photos. One-off import, not a live link. See [SOBER.md](SOBER.md). |
 | Claude, Fable, Higgsfield | 4 | No automation. The AI Workspace tracks work items and prompt versions; research output imports into the CRM as CSV or JSON. |
 | Accounting (Xero, MYOB, QuickBooks) | 4 | CSV export of invoices and expenses. |
 | Apple Calendar, live | 5 | No supported web API for iCloud calendars. Use .ics. |
