@@ -74,7 +74,7 @@ life_ai_items.prompt_id → life_prompts.id
 | `description` | text | Description |
 | `why` | text | Why this matters to me |
 | `kind` | text | Type (measurable, qualitative) |
-| `measure` | text | Progress comes from (manual, tasks, outreach, won, revenue, workouts) |
+| `measure` | text | Progress comes from (manual, tasks, outreach, won, revenue, workouts, sober) |
 | `metric` | text | Target metric |
 | `unit` | text | Unit |
 | `start_value` | numeric | Starting value |

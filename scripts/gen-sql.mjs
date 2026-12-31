@@ -41,9 +41,12 @@ end $$;
 create table if not exists public.life_settings (
   user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
   data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   synced_at timestamptz not null default now()
 );
+-- installs made before created_at existed: the shared trigger needs it on every table it guards
+alter table public.life_settings add column if not exists created_at timestamptz not null default now();
 alter table public.life_settings enable row level security;
 drop policy if exists life_settings_owner on public.life_settings;
 create policy life_settings_owner on public.life_settings for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));

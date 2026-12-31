@@ -53,6 +53,15 @@ await as(A, () => db.query(`update life_clients set deleted_at = now(), updated_
 ok('soft delete keeps linked rows intact', (await db.query(`select client_id from life_tasks where id = $1`, [tid])).rows[0].client_id === cid);
 await as(A, () => db.query(`insert into life_settings (user_id, data) values ($1, '{"name":"Mel"}') on conflict (user_id) do update set data = excluded.data, updated_at = now()`, [A]));
 ok('settings round-trip', (await as(A, async () => (await db.query(`select public.life_pull(null) j`)).rows[0].j)).settings?.data?.name === 'Mel');
+await as(A, () => db.query(`insert into life_settings (user_id, data, updated_at) values ($1, '{"name":"Second save"}', now() + interval '1 second') on conflict (user_id) do update set data = excluded.data, updated_at = excluded.updated_at`, [A]));
+ok('settings: a second save is accepted (update path through the trigger)', (await db.query(`select data->>'name' n from life_settings where user_id = $1`, [A])).rows[0].n === 'Second save');
+await as(A, () => db.query(`insert into life_settings (user_id, data, updated_at) values ($1, '{"name":"Stale"}', now() - interval '1 hour') on conflict (user_id) do update set data = excluded.data, updated_at = excluded.updated_at`, [A]));
+ok('settings: an older copy does not overwrite', (await db.query(`select data->>'name' n from life_settings where user_id = $1`, [A])).rows[0].n === 'Second save');
+const lacking = (await db.query(`select c.relname from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_proc p on p.oid = g.tgfoid where p.proname = 'life_touch' and not g.tgisinternal and (select count(*) from information_schema.columns k where k.table_name = c.relname and k.column_name in ('user_id','created_at','updated_at','synced_at')) < 4`)).rows.map((r) => r.relname);
+ok('every table guarded by the trigger has the columns it touches', lacking.length === 0, lacking.join(','));
+for (const t of SYNCED.map(tableOf)) { const id = (await db.query(`select gen_random_uuid() id`)).rows[0].id; const cols = t === 'life_tasks' ? `(id, title, status)` : t === 'life_clients' ? `(id, name)` : t === 'life_events' ? `(id, title, date)` : t === 'life_time_entries' ? `(id, date, minutes)` : `(id)`; const vals = t === 'life_tasks' ? `($1, 'x', 'todo')` : t === 'life_clients' ? `($1, 'x')` : t === 'life_events' ? `($1, 'x', '2027-01-01')` : t === 'life_time_entries' ? `($1, '2027-01-01', 5)` : `($1)`;
+  const e = await err(() => as(A, async () => { await db.query(`insert into ${t} ${cols} values ${vals}`, [id]); await db.query(`update ${t} set updated_at = now() + interval '1 second' where id = $1`, [id]); })); if (e) ok(`insert then update on ${t}`, false, e.message); }
+ok('insert then update works on every synced table', fail === 0);
 // ── 0002: Fitness (STRONG) sync ──
 const sql2 = readFileSync('supabase/migrations/0002_fitness_sync.sql', 'utf8');
 await db.exec(sql2); await db.exec(sql2); ok('fitness migration applies and is idempotent', true);
