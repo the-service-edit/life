@@ -2,8 +2,9 @@
 // Only days you mark are counted. A drink day is logged without wiping what came before it.
 import { useEffect, useRef, useState } from 'react';
 import { confirmDo, nav, toast, update, useDB } from '../lib/store';
-import { addDays, daysInMonth, dow, fmtDate, today, MONL } from '../lib/dates';
-import { daysFrom, setDay, setNote, soberHabit, soberStats, startSober, statusOf, type DayStatus } from '../lib/sober';
+import { addDays, daysInMonth, dow, fmtDate, fmtTime, fmtTime24, parseTime, today, zoned, MONL } from '../lib/dates';
+import { clockMin, daysFrom, setClock, setDay, setNote, setSpend, soberClock, soberHabit, soberStats, spendPerDay, startSober, statusOf, SPEND_PER, type DayStatus, type SoberClock, type SpendPer } from '../lib/sober';
+import { money } from '../lib/logic';
 import { addPhoto, fullUrl, localOnly, photoBlob, photoOn, photosTemporary, removePhoto, setLocalOnly, syncPhotos, usePhotoSync, usePhotos, type PhotoMeta } from '../lib/photos';
 import { useSync } from '../lib/sync';
 import { download, pickFile } from '../lib/io';
@@ -14,6 +15,23 @@ import { Page } from '../ui/parts';
 const KIND = 'sober';
 const dayNo = (h: Rec, date: string) => daysFrom(h.startDate, date) + 1;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+/** Re-draws on a timer so the hours move while the page is open, and straight away when the app comes back to the front. */
+function useNow(everyMs = 30000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const tick = () => setNow(Date.now()), t = setInterval(tick, everyMs); document.addEventListener('visibilitychange', tick); window.addEventListener('focus', tick); return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick); }; }, [everyMs]);
+  return now;
+}
+/** "4:00 pm today", "4:00 pm tomorrow", "4:00 pm, Sat 19 Dec" */
+function at(dt: Date, now: number) {
+  const z = zoned(dt), d = zoned(now).date, t = fmtTime(z.min);
+  return z.date === d ? `${t} today` : z.date === addDays(d, 1) ? `${t} tomorrow` : z.date === addDays(d, -1) ? `${t} yesterday` : `${t}, ${fmtDate(z.date, z.date.slice(0, 4) === d.slice(0, 4) ? 'short' : 'med')}`;
+}
+/** Time left as "1 day 19 hours", "5 hours", "under an hour". */
+function left(ms: number) {
+  const h = Math.ceil(ms / 3600000), d = Math.floor(h / 24), r = h % 24;
+  return ms < 3600000 ? 'under an hour' : d ? (r ? `${plural(d, 'day')} ${plural(r, 'hour')}` : plural(d, 'day')) : plural(h, 'hour');
+}
+const Big = ({ n, w, size }: { n: number; w: string; size: string }) => <span className="inline-flex items-baseline gap-1.5"><span className={`${size} font-semibold tracking-tight num leading-none`}>{n.toLocaleString('en-AU')}</span><span className="muted text-[1.05rem]">{n === 1 ? w : w + 's'}</span></span>;
 
 // ── photo plumbing ──────────────────────────────────────────────────────────
 function usePick(onFile: (f: File) => void) {
@@ -36,16 +54,17 @@ function Full({ date, className, style }: { date: string; className?: string; st
 
 // ── Today card ──────────────────────────────────────────────────────────────
 export function SoberCard() {
-  useDB(); const h = soberHabit(), photos = usePhotos(KIND), d = today();
+  useDB(); const h = soberHabit(), photos = usePhotos(KIND), d = today(), now = useNow();
   if (!h) return null;
-  const s = soberStats(h, d), has = photos.some((p) => p.date === d);
+  const s = soberStats(h, d), has = photos.some((p) => p.date === d), c = soberClock(h, now);
   // No photo here: Today is the screen most likely to be seen by someone else. Photos stay on the Sober page.
   return (
-    <div className="card p-3 flex items-center gap-3">
+    <div className="card p-3 flex items-center gap-3" data-sober="today-card">
       <span className={`w-10 h-10 rounded-full flex items-center justify-center flex-none ${s.today === 'af' ? 'c-sage' : 'bg-bg2 muted'}`}><Icon n="drop" s={18} /></span>
       <button className="min-w-0 flex-1 text-left bg-transparent border-0 p-0" onClick={() => nav('/sober')}>
         <div className="cap">Alcohol-free</div>
-        <div className="flex items-baseline gap-1.5"><span className="text-[1.7rem] font-semibold tracking-tight num leading-tight">{s.streak}</span><span className="muted">{s.streak === 1 ? 'day' : 'days'} in a row</span></div>
+        {c.running ? <div className="flex items-baseline gap-x-2.5 flex-wrap" data-sober="today-clock">{c.totalHours < 1 ? <Big n={Math.max(0, Math.floor((now - c.from.getTime()) / 60000))} w="minute" size="text-[1.7rem]" /> : <><Big n={c.days} w="day" size="text-[1.7rem]" /><Big n={c.hours} w="hour" size="text-[1.7rem]" /></>}</div>
+          : <div className="font-semibold text-[1.05rem] leading-tight py-1" data-sober="today-clock">{c.fromDate === s.start ? 'Starts' : 'Starts again'} at {at(c.from, now)}</div>}
         <div className="faint text-[.82rem] trunc">{s.today === 'af' ? (has ? 'Checked in, photo taken.' : 'Checked in. No photo yet today.') : s.today === 'drank' ? 'Logged. Tomorrow is a new day one.' : 'Not checked in yet today.'}</div>
       </button>
       {s.today === 'af' ? <span className="pill c-sage flex-none"><Icon n="check" s={12} />Done</span>
@@ -57,10 +76,11 @@ export function SoberCard() {
 // ── page ────────────────────────────────────────────────────────────────────
 export default function Sober() {
   useDB(); const h = soberHabit(), mob = useMobile(), d = today(), photos = usePhotos(KIND), ps = usePhotoSync(), sync = useSync();
-  const [open, setOpen] = useState<string | null>(null), [play, setPlay] = useState(false), [year, setYear] = useState(+d.slice(0, 4)), [, force] = useState(0);
+  const [open, setOpen] = useState<string | null>(null), [play, setPlay] = useState(false), [year, setYear] = useState(+d.slice(0, 4)), [, force] = useState(0), [prefs, setPrefs] = useState(false), now = useNow();
   const pick = usePick((f) => savePhoto(d, f));
   if (!h) return <Setup />;
-  const s = soberStats(h, d), hasToday = photos.some((p) => p.date === d), startYear = +s.start.slice(0, 4);
+  const s = soberStats(h, d), hasToday = photos.some((p) => p.date === d), startYear = +s.start.slice(0, 4), c = soberClock(h, now);
+  const mins = Math.max(0, Math.floor((now - c.from.getTime()) / 60000)), first = c.running && mins < 60;   // the first hour is shown in minutes
   const importClearing = async () => { try { const f = await pickFile('.json,application/json'); if (!f) return; toast(await importFromClearing(h, f.text)); } catch (e: any) { toast(e?.message || 'That file could not be imported.', { kind: 'err' }); } };
   const toggleLocal = () => {
     if (localOnly()) { setLocalOnly(false).then(() => { toast('Photos will sync to your other devices again'); force((x) => x + 1); }); return; }
@@ -70,6 +90,7 @@ export default function Sober() {
   const actions = <>
     {photos.length > 1 && <button className="btn" onClick={() => setPlay(true)}><Icon n="play" s={14} />Play the change</button>}
     <Menu button={<button className="btn ghost icon" aria-label="Tracker options"><Icon n="more" /></button>}>{(close) => <>
+      <MenuItem icon="clock" onClick={() => { close(); setPrefs(true); }}>Clock and money</MenuItem>
       <MenuItem icon="upload" onClick={() => { close(); importClearing(); }}>Import from Clearing</MenuItem>
       <MenuItem icon="lock" onClick={() => { close(); toggleLocal(); }}>{localOnly() ? 'Sync photos again' : 'Keep photos on this device only'}</MenuItem>
       <MenuItem icon="edit" onClick={() => { close(); setOpen(s.start); }}>Open day one</MenuItem>
@@ -81,9 +102,30 @@ export default function Sober() {
   const checkin = (
     <div className="card p-4">
       {pick.inputs}
-      <div className="flex items-end gap-4 flex-wrap">
-        <div className="mr-auto"><div className="cap">In a row</div><div className="flex items-baseline gap-2"><span className="text-[3.6rem] max-md:text-[3rem] font-semibold tracking-tight num leading-none">{s.streak}</span><span className="muted text-[1.1rem]">{s.streak === 1 ? 'day' : 'days'} alcohol-free</span></div></div>
-        {s.next && <span className="pill c-sage !py-1.5">Next: {plural(s.next, 'day')} · {s.next - s.streak} to go</span>}
+      <div className="grid gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div className="min-w-0" data-sober="clock">
+          <div className="cap">Alcohol-free for</div>
+          {c.running ? <>
+            <div className="flex items-baseline gap-x-4 gap-y-1 flex-wrap mt-1">{first ? <Big n={mins} w="minute" size="text-[3.6rem] max-md:text-[3rem]" /> : <><Big n={c.days} w="day" size="text-[3.6rem] max-md:text-[3rem]" /><Big n={c.hours} w="hour" size="text-[3.6rem] max-md:text-[3rem]" /></>}</div>
+            {first ? <div className="muted mt-2" data-sober="hours">Since {at(c.from, now)}. Your first full day lands at {at(c.turnsAt, now)}.</div>
+              : <div className="muted mt-2" data-sober="hours"><span className="num text-tx font-medium">{c.totalHours.toLocaleString('en-AU')}</span> {c.totalHours === 1 ? 'hour' : 'hours'} in all, since {at(c.from, now)}</div>}
+            <div className="faint text-[.85rem] mt-0.5">{c.next && !first ? <>Next: {plural(c.next, 'day')}, in {left(c.nextAt!.getTime() - now)}. </> : null}The day turns over at {fmtTime(clockMin(h))}.</div>
+          </> : <>
+            <div className="text-[1.7rem] font-semibold tracking-tight leading-tight mt-1">{c.fromDate === s.start ? 'Starts' : 'Starts again'} at {at(c.from, now)}</div>
+            <div className="muted mt-2">{c.fromDate === s.start ? `Your clock counts from ${fmtTime(clockMin(h))} on day one.` : `A drink day takes out that day. Every day before it still counts below and in the money.`} In {left(c.from.getTime() - now)}.</div>
+          </>}
+        </div>
+        <div className="min-w-0 sm:border-l sm:border-bd2 sm:pl-8 max-sm:border-t max-sm:border-bd2 max-sm:pt-3" data-sober="saved">
+          <div className="cap">Money saved</div>
+          {c.saved == null ? <>
+            <div className="muted mt-1.5 max-w-[34ch]">Add what you used to spend on alcohol and this shows what you have kept.</div>
+            <button className="btn mt-2.5 max-md:!h-[44px]" onClick={() => setPrefs(true)}><Icon n="plus" s={14} />Add what you used to spend</button>
+          </> : <>
+            <div className="text-[3.6rem] max-md:text-[3rem] font-semibold tracking-tight num leading-none mt-1">{money(c.saved, c.saved < 1000 ? 2 : 0)}</div>
+            <div className="muted mt-2">{money(c.perDay, 2)} a day × {plural(c.daysAll, 'alcohol-free day')}</div>
+            <div className="faint text-[.85rem] mt-0.5">{money(c.perDay! * 365)} over a full year. <button className="underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer" style={{ color: 'inherit', font: 'inherit' }} onClick={() => setPrefs(true)}>Change</button></div>
+          </>}
+        </div>
       </div>
       <div className="mt-4 flex gap-2 flex-wrap">
         {s.today === 'af' ? <button className="btn !h-[44px] c-sage !border-transparent" onClick={() => setDay(h, d, null)} aria-pressed="true"><Icon n="check" s={16} />Alcohol-free today</button>
@@ -93,8 +135,9 @@ export default function Sober() {
         {s.today !== 'drank' && <button className="btn ghost !h-[44px] muted ml-auto max-md:ml-0" onClick={() => confirmDo({ title: 'Log a drink today?', body: 'Today is marked as a drink day and the run restarts. Every alcohol-free day you have marked still counts in your year.', ok: 'Log it', fn: () => setDay(h, d, 'drank') })}>I drank today</button>}
       </div>
       {s.today === 'drank' && <div className="mt-3 px-3 py-2 rounded-lg c-pink flex items-center gap-2 flex-wrap"><span className="flex-1">Today is logged as a drink day. {plural(s.afYear, 'alcohol-free day')} this year still stand.</span><button className="btn sm" onClick={() => setDay(h, d, null)}>Undo</button></div>}
-      <div className="grid grid-cols-3 mt-4 border-t border-bd2 pt-3 gap-3">
+      <div className="grid grid-cols-4 max-sm:grid-cols-2 mt-4 border-t border-bd2 pt-3 gap-3">
         <div><div className="lbl">This year</div><div className="text-[1.3rem] font-semibold num">{s.afYear}<span className="muted font-normal text-[.95rem]"> of {s.elapsedYear}</span></div><div className="faint text-[.8rem]">{s.drankYear ? `${plural(s.drankYear, 'drink day')}` : 'days so far'}{s.openYear ? ` · ${s.openYear} not marked` : ''}</div></div>
+        <div data-sober="streak"><div className="lbl">Checked in</div><div className="text-[1.3rem] font-semibold num">{s.streak}</div><div className="faint text-[.8rem]">{s.streak === 1 ? 'day' : 'days'} in a row</div></div>
         <div><div className="lbl">Longest run</div><div className="text-[1.3rem] font-semibold num">{s.best}</div><div className="faint text-[.8rem]">{s.best === 1 ? 'day' : 'days'}</div></div>
         <div><div className="lbl">Photos</div><div className="text-[1.3rem] font-semibold num">{photos.length}</div><div className="faint text-[.8rem]">since {fmtDate(s.start, 'med')}</div></div>
       </div>
@@ -137,10 +180,37 @@ export default function Sober() {
       </div>
       {open && <DaySheet h={h} date={open} onClose={() => setOpen(null)} onGo={setOpen} photos={photos} />}
       {play && <Timelapse h={h} photos={photos} onClose={() => setPlay(false)} />}
+      {prefs && <ClockSheet h={h} c={c} onClose={() => setPrefs(false)} />}
     </Page>
   );
 }
 const Key = ({ c, l }: { c: string; l: string }) => <span className="inline-flex items-center gap-1.5 max-sm:hidden"><i className="w-2.5 h-2.5 rounded-[3px] inline-block" style={{ background: c }} />{l}</span>;
+
+/** When her day turns over, and what she used to spend. Both are hers to set; nothing is filled in for her. */
+function ClockSheet({ h, c, onClose }: { h: Rec; c: SoberClock; onClose: () => void }) {
+  const [time, setTime] = useState(fmtTime24(clockMin(h))), [amount, setAmount] = useState<string>(h.spend?.amount ? String(h.spend.amount) : ''), [per, setPer] = useState<SpendPer>(h.spend?.per || 'week');
+  const min = parseTime(time), amt = amount.trim() === '' ? null : Number(amount), bad = amt != null && (!isFinite(amt) || amt < 0);
+  const perDay = amt && !bad ? spendPerDay({ ...h, spend: { amount: amt, per } }) : null;
+  const save = () => {
+    if (min == null || bad) return;
+    if (min !== clockMin(h)) setClock(h, min);
+    if ((amt || null) !== (h.spend?.amount || null) || (amt && per !== h.spend?.per)) setSpend(h, amt || null, per);
+    onClose();
+  };
+  return (
+    <Modal title="Clock and money" onClose={onClose} w={460} footer={<><span className="flex-1" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn pri" disabled={min == null || bad} onClick={save}>Save</button></>}>
+      <div className="p-4 flex flex-col gap-5 overflow-y-auto">
+        <label className="block"><span className="lbl">My day starts at</span>
+          <input className="inp mt-1.5 max-w-[180px]" type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="My day starts at" />
+          <span className="block faint text-[.85rem] mt-1.5">Your days and hours count from this time on day one, and a new day is added at this time each day.</span></label>
+        <div><span className="lbl">What I used to spend on alcohol</span>
+          <div className="flex gap-2 mt-1.5 items-center"><span className="muted">$</span><input className="inp max-w-[140px]" type="number" inputMode="decimal" min={0} step="0.01" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="What I used to spend on alcohol" />
+            <select className="inp max-w-[140px]" value={per} onChange={(e) => setPer(e.target.value as SpendPer)} aria-label="How often">{SPEND_PER.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+          <span className="block faint text-[.85rem] mt-1.5">{bad ? 'Enter an amount of zero or more.' : perDay ? `${money(perDay, 2)} a day. Over your ${plural(c.daysAll, 'alcohol-free day')} so far that is ${money(perDay * c.daysAll, 2)}.` : 'Leave it empty to hide the money. Drinks out, bottles at home, the taxi home: count whatever it really was.'}</span></div>
+      </div>
+    </Modal>
+  );
+}
 
 function Setup() {
   const d = today(), [start, setStart] = useState(d), [goal, setGoal] = useState(true);

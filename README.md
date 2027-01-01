@@ -33,6 +33,7 @@ npm run test:sql       # database migration, security and sync-rule tests (in-pr
 npm run test:strong    # the STRONG engine's own tests plus the Fitness sync rules (Node)
 npm run test:fitness   # Fitness end to end in Chrome, including a backup from the original STRONG build (see the header of tests/strong_flow.py)
 npm run test:sober     # the alcohol-free tracker end to end in Chrome
+npm run test:sober-clock  # the Sober clock (days and hours from 4 pm) and money saved, with the time held fixed
 npm run test:cycle     # the period tracker end to end in Chrome
 npm run test:budget    # the one-new-thing wish list end to end in Chrome
 npm run test:income    # the income plan end to end in Chrome

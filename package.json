@@ -17,7 +17,8 @@
     "test:cycle": "python3 tests/cycle_flow.py",
     "test:budget": "python3 tests/budget_flow.py",
     "test:income": "python3 tests/income_flow.py",
-    "test:vision": "python3 tests/vision_flow.py"
+    "test:vision": "python3 tests/vision_flow.py",
+    "test:sober-clock": "python3 tests/sober_clock.py"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.2",

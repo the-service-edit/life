@@ -66,7 +66,7 @@ def main():
         try:
             # ── A. set-up, check-in, rules ────────────────────────────────────
             ctx, pg = new_page(br); pg.goto(LIFE); pg.wait_for_timeout(700); pg.get_by_text('Start empty on this device').click(); pg.wait_for_timeout(400)
-            go(pg, '/today'); ok('A1. nothing about it shows until you start it', pg.get_by_text('in a row').count() == 0)
+            go(pg, '/today'); ok('A1. nothing about it shows until you start it', pg.locator('[data-sober="today-card"]').count() == 0)
             go(pg, '/sober'); ok('A2. first visit asks for day one', pg.get_by_text('When is day one?').count() == 1 and pg.locator('input[type=date]').input_value() == L(pg, 'L.today()'))
             pg.get_by_role('button', name='Start', exact=True).click(); pg.wait_for_timeout(400)
             h = L(pg, "L.soberHabit()"); g = L(pg, "L.list('goals').find(g => g.measure === 'sober')"); t = L(pg, 'L.today()');  left = (__import__("datetime").date(int(t[:4]), 12, 31) - __import__("datetime").date.fromisoformat(t)).days + 1
@@ -75,8 +75,8 @@ def main():
             pg.get_by_role('button', name='Alcohol-free today').first.click(); pg.wait_for_timeout(300)
             s = L(pg, "L.soberStats(L.soberHabit())"); gp = L(pg, "L.goalProgress(L.list('goals').find(g => g.measure === 'sober'))")
             ok('A5. checking in counts today and moves the goal', s['streak'] == 1 and s['afYear'] == 1 and gp['cur'] == 1 and gp['auto'], f"streak {s['streak']}, goal {gp['label']}")
-            go(pg, '/today'); card = pg.locator('.card', has_text='in a row').first
-            ok('A6. Today shows the run and that you are checked in', card.count() == 1 and '1' in card.inner_text() and 'Done' in card.inner_text())
+            go(pg, '/today'); card = pg.locator('[data-sober="today-card"]').first
+            ok('A6. Today shows the clock and that you are checked in', card.count() == 1 and card.locator('[data-sober="today-clock"]').count() == 1 and 'Done' in card.inner_text())
             go(pg, '/goals'); ok('A7. the goal shows on Goals with live progress', pg.get_by_text('Alcohol-free in ' + t[:4]).count() >= 1)
             # streak rules on a longer history (set through the store, read through the same code the screen uses)
             r = L(pg, """(() => { const h = L.soberHabit(), t = L.today(), day = (n) => L.addDays(t, -n); const base = { ...h, startDate: day(20) };
@@ -112,7 +112,7 @@ def main():
             pg.reload(); pg.wait_for_timeout(1200); go(pg, '/sober', 900)
             loaded = pg.evaluate("Promise.all([...document.querySelectorAll('img[alt^=\"Photo from\"]')].map(i => i.decode().then(() => i.naturalWidth).catch(() => 0)))")
             ok('B9. photos and check-ins survive a reload', len(L(pg, "L.listPhotos('sober')")) == 3 and L(pg, "L.soberStats(L.soberHabit()).streak") == 8 and all(w > 300 for w in loaded), f'full images decode at {loaded}')
-            go(pg, '/today'); card = pg.locator('.card', has_text='in a row').first; ok('B10. Today shows the 8-day run and no photo (photos stay on the Sober page)', card.locator('img').count() == 0 and pg.locator('.card img').count() == 0 and '8' in card.inner_text() and 'photo taken' in card.inner_text())
+            go(pg, '/today'); card = pg.locator('[data-sober="today-card"]').first; c = L(pg, 'L.soberClock(L.soberHabit())'); ok('B10. Today shows the clock and no photo (photos stay on the Sober page)', card.locator('img').count() == 0 and pg.locator('.card img').count() == 0 and c['days'] in (6, 7) and f"{c['days']} days" in ' '.join(card.inner_text().split()) and 'photo taken' in card.inner_text(), ' '.join(card.inner_text().split())[:90])
 
             # ── C. a drink day, notes, removing a photo ───────────────────────
             go(pg, '/sober'); pg.get_by_role('button', name='I drank today').click(); pg.wait_for_timeout(250); confirm(pg, 'Log it')
@@ -155,7 +155,7 @@ def main():
             ok('E1c. a saved photo can be replaced by uploading another', with_replace == 1)
             cam.set_input_files('/tmp/p1.jpg'); pg.wait_for_timeout(1300)
             over = pg.evaluate('document.documentElement.scrollWidth > innerWidth'); small = pg.evaluate("[...document.querySelectorAll('main .card button.btn')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 44 && !e.classList.contains('sm'); }).length")
-            go(pg, '/today'); card = pg.locator('.card', has_text='in a row').first; box = card.bounding_box()
+            go(pg, '/today'); card = pg.locator('[data-sober="today-card"]').first; box = card.bounding_box()
             ok('E2. phone: no sideways scroll, main buttons at least 44 px, card near the top of Today', not over and small == 0 and box and box['y'] < 420, f"card at {int(box['y'])} px, sideways scroll {over}, small buttons {small}" if box else '')
             ok('E3. no page errors on the phone run', not pg.errors, '; '.join(pg.errors[:3])); ctx.close()
 
