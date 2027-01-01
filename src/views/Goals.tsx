@@ -8,6 +8,7 @@ import { Page, TaskRow } from '../ui/parts';
 import { extras } from '../ui/shell';
 import { InsOuts } from './InsOuts';
 import { IncomePlan } from './IncomePlan';
+import { VisionBoard } from './Vision';
 
 const LV = GOAL_LEVELS.map((l) => l[0]) as string[], lvLabel = (l: string) => GOAL_LEVELS.find((x) => x[0] === l)?.[1] || l;
 const CAT_HUE: Record<string, string> = { business: 'lav', financial: 'yel', fitness: 'sage', personal: 'pink', relationships: 'peach', experiences: 'teal', creative: 'blue', learning: 'grey' };
@@ -48,8 +49,8 @@ function Tree({ g, depth, open, setOpen }: { g: Rec; depth: number; open: Record
 }
 
 export default function Goals() {
-  useDB(); const [tab, setTab] = useState<'tree' | 'vision' | 'plan' | 'income' | 'inout' | 'archive'>(() => (/^#\/goals\/ins-and-outs/.test(location.hash) ? 'inout' : /^#\/goals\/income-plan/.test(location.hash) ? 'income' : 'tree')), [open, setOpen] = useState<Record<string, boolean>>({}), d = today();
-  const path = useApp().path; useEffect(() => { if (/^\/goals\/income-plan/.test(path)) setTab('income'); else if (/^\/goals\/ins-and-outs/.test(path)) setTab('inout'); }, [path]); // links straight to a tab work from anywhere
+  useDB(); const [tab, setTab] = useState<'tree' | 'vision' | 'plan' | 'income' | 'inout' | 'archive'>(() => (/^#\/goals\/ins-and-outs/.test(location.hash) ? 'inout' : /^#\/goals\/income-plan/.test(location.hash) ? 'income' : /^#\/goals\/vision/.test(location.hash) ? 'vision' : 'tree')), [open, setOpen] = useState<Record<string, boolean>>({}), d = today();
+  const path = useApp().path; useEffect(() => { if (/^\/goals\/income-plan/.test(path)) setTab('income'); else if (/^\/goals\/ins-and-outs/.test(path)) setTab('inout'); else if (/^\/goals\/vision/.test(path)) setTab('vision'); }, [path]); // links straight to a tab work from anywhere
   const goals = list('goals'), live = goals.filter((g) => !['achieved', 'dropped'].includes(g.status)), roots = live.filter((g) => !g.parentId || !get('goals', g.parentId));
   const drafts = goals.filter((g) => g.status === 'draft').length;
   return (
@@ -57,8 +58,10 @@ export default function Goals() {
       actions={<><div className="overflow-x-auto max-w-full"><Seg value={tab} onChange={setTab} opts={[['tree', 'Hierarchy'], ['vision', 'Vision board'], ['plan', 'Planning'], ['income', 'Income plan'], ['inout', 'Ins and outs'], ['archive', 'Achieved']]} label="Goals view" /></div><button className="btn pri" onClick={() => newGoal('annual')}><Icon n="plus" s={15} />Goal</button></>}>
       {tab === 'inout' && <InsOuts />}
       {tab === 'income' && <IncomePlan />}
-      {drafts > 0 && tab !== 'archive' && tab !== 'inout' && tab !== 'income' && <div className="flex items-center gap-2 px-3 py-2 rounded-lg c-yel mb-3 max-w-[1100px]"><Icon n="info" s={15} /><span className="flex-1">{drafts} goal{drafts === 1 ? ' is a draft' : 's are drafts'}. Open each one to confirm, reword or delete it. Drafts never count as your confirmed goals.</span></div>}
+      {drafts > 0 && tab !== 'archive' && tab !== 'inout' && tab !== 'income' && tab !== 'vision' && <div className="flex items-center gap-2 px-3 py-2 rounded-lg c-yel mb-3 max-w-[1100px]"><Icon n="info" s={15} /><span className="flex-1">{drafts} goal{drafts === 1 ? ' is a draft' : 's are drafts'}. Open each one to confirm, reword or delete it. Drafts never count as your confirmed goals.</span></div>}
       {tab === 'tree' && (roots.length ? <div className="max-w-[1500px]">{roots.sort((a, b) => LV.indexOf(a.level) - LV.indexOf(b.level)).map((g) => <Tree key={g.id} g={g} depth={0} open={open} setOpen={setOpen} />)}</div> : <Empty icon="goals" title="No goals yet" body="Start with one annual goal, then break it into a quarterly milestone, a monthly target and a weekly action."><button className="btn pri" onClick={() => newGoal('vision', null, { kind: 'qualitative' })}>Write your 2027 vision</button><button className="btn" onClick={() => newGoal('annual')}>Add an annual goal</button></Empty>)}
+      {tab === 'vision' && <div className="mb-8"><VisionBoard /></div>}
+      {tab === 'vision' && <h3 className="mb-3">Goals by area</h3>}
       {tab === 'vision' && <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>{settings().goalCats.map((c) => { const gs = live.filter((g) => g.category === c && (g.level === 'annual' || g.level === 'vision')); return (
         <div key={c} className="card overflow-hidden"><div className={`c-${CAT_HUE[c] || 'grey'} px-4 h-9 flex items-center font-semibold capitalize`}>{c}<button className="btn ghost icon sm ml-auto" aria-label={`Add ${c} goal`} onClick={() => newGoal('annual', null, { category: c })}><Icon n="plus" s={14} /></button></div>
           <div className="p-2">{gs.length ? gs.map((g) => { const p = goalProgress(g); return <button key={g.id} className="block w-full text-left border-0 bg-transparent rounded-lg p-2.5 row-h" onClick={() => openRec('goals', g.id)}><div className="font-semibold leading-snug">{g.title}</div>{g.why && <div className="muted text-[.9rem] mt-1 line-clamp-3">{g.why}</div>}{p.ratio != null ? <div className="mt-2 flex items-center gap-2"><div className="flex-1"><Progress v={p.ratio} hue={CAT_HUE[c]} /></div><span className="muted num text-[.82rem]">{p.label}</span></div> : <div className="mt-1.5"><Pill>{p.label}</Pill></div>}</button>; }) : <div className="faint px-2.5 py-4 text-[.92rem]">Nothing set for {c} yet.</div>}</div></div>); })}</div>}

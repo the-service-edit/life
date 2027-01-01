@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { SoberCard } from './Sober';
 import { CycleCard } from './Cycle';
 import { WishCard } from './Budget';
+import { VisionToday } from './Vision';
+import { visionOfDay } from '../lib/vision';
 import { soberHabit } from '../lib/sober';
 import { create, get, getApp, list, nav, openRec, setApp, setSettings, settings, toast, update, useApp, useDB, useUI, setUI } from '../lib/store';
 import { addDays, diffDays, dow, fmtDate, fmtDur, fmtTime, monthEnd, monthStart, nowMin, today, weekStart } from '../lib/dates';
@@ -17,7 +19,7 @@ const Group = ({ title, n, dot, note, children, defaultOpen = true }: { title: s
   return <div className="mt-4"><button className="flex items-center gap-2 border-0 bg-transparent p-0 mb-1 w-full text-left" aria-expanded={open} onClick={() => setOpen(!open)}><span className="w-2 h-2 rounded-full" style={{ background: dot }} /><h2 className="!text-[1.05rem]">{title}</h2><span className="muted num">{n}</span>{note && <span className="faint text-[.85rem] trunc">· {note}</span>}<Icon n={open ? 'down' : 'right'} s={12} className="faint ml-auto" /></button>{open && children}</div>;
 };
 const Row = ({ onClick, left, title, pill, right }: { onClick: () => void; left?: ReactNode; title: ReactNode; pill?: ReactNode; right?: ReactNode }) => <div role="button" tabIndex={0} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()} className="flex items-center gap-2.5 px-2 min-h-[38px] border-b border-bd2 row-h cursor-pointer">{left}<span className="trunc flex-1 font-medium">{title}</span>{pill}{right}</div>;
-const WIDGETS: [string, string][] = [['ladder', 'Why today matters'], ['metrics', 'Numbers'], ['training', 'Training and habits'], ['deadlines', 'Next deadlines'], ['briefing', 'Morning briefing']];
+const WIDGETS: [string, string][] = [['vision', 'Vision board picture'], ['ladder', 'Why today matters'], ['metrics', 'Numbers'], ['training', 'Training and habits'], ['deadlines', 'Next deadlines'], ['briefing', 'Morning briefing']];
 
 export default function Today() {
   useDB(); useTick(60000); const ui = useUI(), app = useApp(), mob = useMobile(), wide = useMedia('(min-width: 1500px)'), two = useMedia('(min-width: 1024px)'), sync = useSync();
@@ -32,7 +34,8 @@ export default function Today() {
   const workouts = list('workouts').filter((x) => x.date === d && x.type !== 'rest');
   const focusText = S.dayFocus?.[d] || '';
 
-  const order: string[] = S.widgetOrder?.length ? S.widgetOrder : WIDGETS.map((x) => x[0]);
+  // a saved order keeps its place; any widget added since then goes on top
+  const order: string[] = S.widgetOrder?.length ? [...WIDGETS.map((x) => x[0]).filter((k) => !S.widgetOrder!.includes(k)), ...S.widgetOrder] : WIDGETS.map((x) => x[0]);
   const actions = <div className="flex items-center gap-2 flex-none">
     <button className="btn" disabled={!firstTask} onClick={() => firstTask && setApp({ focus: firstTask.id })} title="Hide everything except the current task and a timer"><Icon n="focus" s={15} />Focus</button>
     <button className="btn" onClick={() => nav('/today?shutdown=1')}><Icon n="moon" s={15} />Shut down</button>
@@ -92,6 +95,7 @@ export default function Today() {
   const openPros = list('prospects').filter((p) => p.stage && !/^(won|lost|nurture)$/i.test(p.stage) && p.lastContact), habits = list('habits').filter((h) => !h.archived && !h.kind);
   const deadlines = itemsBetween(d, addDays(d, 45)).filter((i) => (i.c === 'events' && ['deadline', 'financial', 'race', 'birthday', 'trip', 'campaign'].includes(i.kind) && i.multi !== 'mid' && i.multi !== 'end') || i.c === 'deliverables' || (i.c === 'tasks' && i.rec.due && !i.done) || i.c === 'goals').slice(0, 6);
   const W: Record<string, ReactNode> = {
+    vision: visionOfDay(d) && <VisionToday />,
     ladder: lad && <div className="card p-4"><h3 className="mb-3">Why today matters</h3><div className="grid gap-x-3" style={{ gridTemplateColumns: 'auto 1fr' }}>{lad.chain.map((g, i) => { const p = goalProgress(g), last = i === lad.chain.length - 1 && !lad.tasks.length; return [
       <div key={g.id + 'k'} className="cap pt-[3px] whitespace-nowrap">{GOAL_LEVELS.find((l) => l[0] === g.level)?.[1].replace(/^Annual |^Quarterly |^Monthly |^Weekly /, '') || g.level}</div>,
       <button key={g.id} onClick={() => openRec('goals', g.id)} className={`text-left bg-transparent border-0 border-l-[1.5px] border-solid border-bd pl-3 relative ${last ? '' : 'pb-3'}`}><i className="absolute -left-[4.5px] top-[6px] w-[7.5px] h-[7.5px] rounded-full border-[1.5px] border-solid" style={{ background: i >= lad.chain.length - 1 ? 'var(--tx)' : 'var(--bg)', borderColor: i >= lad.chain.length - 1 ? 'var(--tx)' : 'var(--tx3)' }} /><div className={i === lad.chain.length - 1 ? 'font-semibold' : ''}>{g.title || <span className="faint font-normal">Goal with no name</span>}{g.status === 'draft' && <span className="pill ml-1.5">draft</span>}</div>{p.ratio != null ? <div className="mt-1.5 flex items-center gap-2"><div className="flex-1"><Progress v={p.ratio} /></div><span className="muted text-[.82rem] num whitespace-nowrap">{p.label}</span></div> : g.kind === 'qualitative' ? <div className="muted text-[.85rem]">{p.label}</div> : null}</button>]; })}

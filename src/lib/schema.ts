@@ -162,6 +162,8 @@ export interface Category { id: string; label: string; hue: (typeof HUES)[number
 export interface Settings {
   /** CRM follow-ups on Today, the Planner, the briefing and the sidebar count. Off until switched on in Settings or on the CRM page. */
   crmOnToday?: boolean;
+  /** The one line at the top of the vision board. */
+  visionLine?: string;
   name: string; tz: string; theme: 'light' | 'dark' | 'system';
   workHours: ({ start: number; end: number } | null)[]; // Monday-first; null = day off
   categories: Category[]; goalCats: string[];

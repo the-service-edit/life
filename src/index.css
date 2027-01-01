@@ -168,3 +168,8 @@ select.inp { appearance: none; padding-right: 24px; background-image: url("data:
 .animate-slideup { animation: slideup .22s cubic-bezier(.2, .8, .2, 1); }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 .animate-fadein { animation: fadein .18s ease-out; }
+
+/* Vision board: tiles glide to their new place when the wall is rearranged or resized (not for reduced motion). */
+.vision-wall .vision-tile { transition: transform .38s cubic-bezier(.2, .8, .2, 1), width .38s cubic-bezier(.2, .8, .2, 1), height .38s cubic-bezier(.2, .8, .2, 1); }
+.vision-tile:focus-visible { outline: 2px solid var(--tx); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .vision-wall .vision-tile { transition: none; } }
