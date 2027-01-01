@@ -16,6 +16,8 @@ Personal → Budget. The rule Mel set on 1 Jan 2027: buy nothing brand new excep
 | Passed on | "Don't want it any more" keeps the wish under Decided and adds its price to "not spent". |
 | Unplanned purchase | "Log a new purchase" records something bought new outside the list against its month; a second one shows the month as over. |
 | Start | The month the rule began is recorded; earlier months are never asked about. |
+| Links | Pasting a product link into the add box saves it as the wish's link (named from what was typed, or from the page address). |
+| Photos | One photo per wish, added from the wish's panel. Stored in the existing private photo table under the kind `wish:<id>`, so it syncs like the Sober photos and needed no database change. |
 
 Today shows a prompt only while a month is waiting for its decision and the list has something on it.
 
@@ -23,4 +25,4 @@ The defaults for the window (5 days), grace (2 days) and no carry-over were Clau
 
 ## Tests
 
-`npm run test:budget` (29 checks in Chrome): 11 on the month rules with fixed dates, 14 on the page, 4 on closing a month and a phone-sized screen.
+`npm run test:budget` (31 checks in Chrome): 11 on the month rules with fixed dates, 16 on the page, 4 on closing a month and a phone-sized screen.

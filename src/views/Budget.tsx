@@ -1,10 +1,11 @@
 // Budget: the "one new thing a month" rule. Things you want go on the wish list and wait; near the end of the month
 // you choose one (or nothing). Whatever you pass on, or find second-hand, is kept so the year shows what the waiting did.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { confirmDo, nav, remove, toast, toastUndo, useDB } from '../lib/store';
 import { diffDays, fmtDate, today, MON, MONL } from '../lib/dates';
 import { money } from '../lib/logic';
-import { GRACE_DAYS, addWish, decidingMonth, editWish, logPurchase, monthState, pickWish, reopenWish, resolveWish, setMonthNone, setWishRule, wishRule, wishTotals, wishes, type MonthState, type Wish, type WishRule } from '../lib/wishlist';
+import { addPhoto, fullUrl, photoOn, removePhoto, usePhotos } from '../lib/photos';
+import { GRACE_DAYS, wishPhoto, addWish, decidingMonth, editWish, logPurchase, monthState, pickWish, reopenWish, resolveWish, setMonthNone, setWishRule, wishRule, wishTotals, wishes, type MonthState, type Wish, type WishRule } from '../lib/wishlist';
 import { Icon, Menu, MenuItem, Modal, useMobile } from '../ui/kit';
 import { Page } from '../ui/parts';
 
@@ -28,7 +29,7 @@ export function WishCard() {
 }
 
 export default function Budget() {
-  useDB(); const ws = wishes(), rule = wishRule(), d = today(), mob = useMobile(), cur = d.slice(0, 7), deciding = decidingMonth(ws, rule, d), ms = monthState(ws, rule, cur, d), t = wishTotals(ws, rule, d);
+  useDB(); usePhotos('wish'); const ws = wishes(), rule = wishRule(), d = today(), mob = useMobile(), cur = d.slice(0, 7), deciding = decidingMonth(ws, rule, d), ms = monthState(ws, rule, cur, d), t = wishTotals(ws, rule, d);
   const [title, setTitle] = useState(''), [price, setPrice] = useState(''), [edit, setEdit] = useState<Wish | 'new-purchase' | null>(null), [prefs, setPrefs] = useState(false), [showDone, setShowDone] = useState(false);
   const add = () => { if (!title.trim()) return; addWish(title, { price }); setTitle(''); setPrice(''); };
   const pick = (w: Wish) => { if (!deciding) return; confirmDo({ title: `Make this ${monthName(deciding)}'s new thing?`, body: `${w.title}${w.price != null ? ` (${money(w.price)})` : ''} becomes the ${rule.perMonth === 1 ? 'one thing' : 'thing'} you buy new for ${monthName(deciding)}. Everything else stays on the list for next month.`, ok: 'Choose it', fn: () => { if (pickWish(w.id, deciding)) toastUndo(`${w.title} is ${monthName(deciding)}'s new thing`); } }); };
@@ -64,13 +65,14 @@ export default function Budget() {
     <div className="card p-4">
       <div className="flex items-center gap-2 mb-2"><h3 className="mr-auto">Wish list</h3>{t.wanted.length > 0 && <span className="muted text-[.9rem]">{plural(t.wanted.length, 'thing')}</span>}</div>
       <div className="flex gap-2 flex-wrap">
-        <input className="inp flex-1 min-w-[12rem]" placeholder="Something you want" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="Something you want" />
+        <input className="inp flex-1 min-w-[12rem]" placeholder="Something you want, or paste a link" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="Something you want" />
         <input className="inp !w-28" placeholder="Price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="Price (optional)" />
         <button className="btn pri" disabled={!title.trim()} onClick={add}>Add</button>
       </div>
       {!t.wanted.length ? <div className="rounded-lg border border-dashed border-bd p-5 text-center mt-3"><div className="font-medium">Nothing on the list</div><div className="muted mt-1 max-w-[48ch] mx-auto">When you want something new, put it here instead of buying it. At the end of the month you choose {things(Math.max(1, rule.perMonth))}, and the rest can wait, go, or turn up second-hand.</div></div>
-        : <div className="flex flex-col mt-2">{t.wanted.map((w) => (
+        : <div className="flex flex-col mt-2"><div className="faint text-[.82rem] mb-1">Tap a wish to add a photo, a link or why you want it.</div>{t.wanted.map((w) => (
           <div key={w.id} className="flex items-center gap-2.5 py-2 border-b border-bd2 min-h-[52px]" data-wish={w.title}>
+            {photoOn(...wishPhoto(w.id)) && <button className="w-11 h-11 rounded-lg overflow-hidden flex-none border border-bd bg-bg2 p-0" onClick={() => setEdit(w)} aria-label={`Open the photo of ${w.title}`}><img src={photoOn(...wishPhoto(w.id))!.thumb} alt="" className="w-full h-full object-cover" /></button>}
             <button className="min-w-0 flex-1 text-left bg-transparent border-0 p-0" onClick={() => setEdit(w)} aria-label={`Edit ${w.title}`}>
               <span className="font-medium block trunc">{w.title}</span>
               <span className="faint text-[.82rem] block trunc">{waited(w, d)}{w.why ? ` · ${w.why}` : ''}</span>
@@ -81,7 +83,7 @@ export default function Budget() {
             <Menu button={<button className="btn ghost icon sm flex-none" aria-label={`Options for ${w.title}`}><Icon n="more" /></button>}>{(close) => <>
               <MenuItem icon="repeat" onClick={() => { close(); resolveWish(w.id, 'secondhand'); toastUndo('Marked as found second-hand'); }}>Got it second-hand</MenuItem>
               <MenuItem icon="x" onClick={() => { close(); resolveWish(w.id, 'dropped'); toastUndo(w.price != null ? `Passed on it. ${money(w.price)} not spent.` : 'Passed on it'); }}>Don't want it any more</MenuItem>
-              <MenuItem icon="edit" onClick={() => { close(); setEdit(w); }}>Edit</MenuItem>
+              <MenuItem icon="image" onClick={() => { close(); setEdit(w); }}>Add a photo or link</MenuItem>
               <MenuItem icon="trash" danger onClick={() => { close(); remove('notes', w.id); toastUndo('Removed from the list'); }}>Delete</MenuItem>
             </>}</Menu>
           </div>))}
@@ -137,11 +139,20 @@ function YearTile({ m, i, cur }: { m: MonthState; i: number; cur: string }) {
 }
 
 function WishSheet({ w, onClose }: { w: Wish; onClose: () => void }) {
-  const [v, setV] = useState({ title: w.title, price: w.price != null ? String(w.price) : '', url: w.url, why: w.why });
+  usePhotos('wish'); const mob = useMobile(), [kind, date] = wishPhoto(w.id), ph = photoOn(kind, date), [src, setSrc] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [v, setV] = useState({ title: w.title, price: w.price != null ? String(w.price) : '', url: w.url, why: w.why }), cam = useRef<HTMLInputElement>(null), lib = useRef<HTMLInputElement>(null);
+  useEffect(() => { let live = true; setSrc(null); if (ph) fullUrl(kind, date).then((u) => { if (live) setSrc(u); }).catch(() => {}); return () => { live = false; }; }, [kind, date, ph?.updatedAt]);
   const save = () => { if (!v.title.trim()) return; editWish(w.id, v); toast('Saved'); onClose(); };
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setBusy(true); try { await addPhoto(kind, date, f); toast('Photo saved'); } catch (err: any) { toast(err?.message || 'The photo could not be saved.', { kind: 'err' }); } setBusy(false); };
   return (
     <Modal title="Wish" onClose={onClose} w={480} footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn pri" disabled={!v.title.trim()} onClick={save}>Save</button></>}>
       <div className="p-4 flex flex-col gap-3.5">
+        <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFile} aria-label="Take a photo of it" /><input ref={lib} type="file" accept="image/*,.heic,.heif" className="hidden" onChange={onFile} aria-label="Upload a photo of it" />
+        <div><div className="lbl mb-1.5">Photo</div>
+          {ph ? <div><div className="rounded-xl overflow-hidden bg-bg2 border border-bd" style={{ aspectRatio: `${ph.w || 4} / ${ph.h || 3}`, maxHeight: '38vh', maxWidth: '100%' }}><img src={src || ph.thumb} alt={`Photo of ${w.title}`} className="w-full h-full object-contain" /></div>
+            <div className="flex gap-2 mt-2 flex-wrap"><button className="btn sm" disabled={busy} onClick={() => lib.current?.click()}><Icon n="upload" s={12} />Replace</button><button className="btn sm danger" onClick={() => confirmDo({ title: 'Remove this photo?', body: 'It is removed from this device and your other devices. This cannot be undone.', ok: 'Remove photo', danger: true, fn: () => { void removePhoto(kind, date); } })}><Icon n="trash" s={12} />Remove</button></div></div>
+            : <div className="flex gap-2 flex-wrap">{mob && <button className="btn !h-[44px]" disabled={busy} onClick={() => cam.current?.click()}><Icon n="image" s={15} />Take a photo</button>}<button className="btn max-md:!h-[44px]" disabled={busy} onClick={() => lib.current?.click()}><Icon n="upload" s={15} />{busy ? 'Saving…' : 'Upload a photo'}</button></div>}
+        </div>
         <label><span className="lbl">What it is</span><input className="inp mt-1.5" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} aria-label="What it is" /></label>
         <label><span className="lbl">Price</span><input className="inp mt-1.5" inputMode="decimal" placeholder="Optional" value={v.price} onChange={(e) => setV({ ...v, price: e.target.value })} aria-label="Price" /></label>
         <label><span className="lbl">Link</span><input className="inp mt-1.5" type="url" placeholder="https://" value={v.url} onChange={(e) => setV({ ...v, url: e.target.value })} aria-label="Link" /></label>

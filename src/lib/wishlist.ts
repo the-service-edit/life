@@ -49,10 +49,20 @@ export function wishTotals(ws: Wish[], rule: WishRule, d = today()): WishTotals 
   return { wanted, wantedValue: sum(wanted), passed, passedValue: sum(passed), secondhand, monthsUsed: months.filter((m) => m.used > 0).length, monthsSoFar: months.length, extra: months.reduce((t, m) => t + m.over, 0) };
 }
 
+/** Where a wish's photo lives in the photo store (one photo per wish). */
+export const wishPhoto = (id: string): [string, string] => ['wish:' + id, '2000-01-01'];
+/** Split what was typed into a name and a link, so pasting a product page works. A bare link is named after its page. */
+export function splitWish(text: string): { title: string; url: string } {
+  const m = /https?:\/\/\S+/i.exec(text); if (!m) return { title: text.trim(), url: '' };
+  const url = m[0].replace(/[),.]+$/, ''), rest = text.replace(m[0], ' ').replace(/\s+/g, ' ').trim(); if (rest) return { title: rest, url };
+  try { const u = new URL(url), seg = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[-_+]+/g, ' ').replace(/\b\d{4,}\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const name = seg.length >= 3 ? seg : u.hostname.replace(/^www\./, ''); return { title: name.charAt(0).toUpperCase() + name.slice(1), url }; } catch { return { title: url, url }; }
+}
+
 // ── writes ──────────────────────────────────────────────────────────────────
 export function addWish(title: string, o: { price?: unknown; url?: string; why?: string } = {}): Rec | null {
-  const t = title.trim(); if (!t) return null; begin();
-  return create('notes', { title: t, kind: KIND, date: today(), price: num(o.price), url: (o.url || '').trim() || null, body: (o.why || '').trim(), status: 'wanted' });
+  const sp = splitWish(title), t = sp.title; if (!t) return null; begin();
+  return create('notes', { title: t, kind: KIND, date: today(), price: num(o.price), url: (o.url || '').trim() || sp.url || null, body: (o.why || '').trim(), status: 'wanted' });
 }
 export const editWish = (id: string, o: { title?: string; price?: unknown; url?: string; why?: string }) => update('notes', id, { ...(o.title != null ? { title: o.title.trim() } : {}), ...(o.price !== undefined ? { price: num(o.price) } : {}), ...(o.url != null ? { url: o.url.trim() || null } : {}), ...(o.why != null ? { body: o.why.trim() } : {}) }, { label: 'Edited wish', silent: true });
 /** Make a wish the month's one new thing. Refused when the month is not open for deciding or has no pick left. */
