@@ -37,6 +37,7 @@ export function toRow(c: Coll, r: Rec) {
   for (const f of fieldsOf(c)) {
     known.add(f.k); let v = r[f.k];
     if (v === '' || v === undefined) v = null;
+    if (v == null && f.t === 'text' && (f.req || f.k === 'title' || f.k === 'name')) v = ''; // these columns are NOT NULL; a record you have not named yet must still sync
     if (v != null) {
       if (['int', 'dur', 'time'].includes(f.t)) v = isNaN(+v) ? null : Math.round(+v);
       else if (['num', 'money', 'pct'].includes(f.t)) v = isNaN(+v) ? null : +v;

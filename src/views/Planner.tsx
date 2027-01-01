@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { create, list, nav, openRec, setUI, update, useApp, useDB, useUI, settings } from '../lib/store';
 import { CycleMark } from './Cycle';
+import { WORKOUT_MENU, newWorkout } from './Fitness';
 import { MONL, MON, addDays, addMonths, daysInMonth, dow, fmtDate, fmtTime, isoWeek, monthEnd, monthGrid, monthStart, quarterOf, quarterStart, today, weekDays, weekStart, ymd, DOW_SHORT, getTz } from '../lib/dates';
 import { itemsBetween, type Item } from '../lib/logic';
-import { Check, Empty, Icon, Menu, Pill, Seg, useMobile } from '../ui/kit';
+import { Check, Empty, Icon, Menu, MenuItem, Pill, Seg, useMobile } from '../ui/kit';
 import { AllDayChips, DayColumn, HourGutter, ItemChip, TaskRow, readDrag, toggleItem, useFillHour } from '../ui/parts';
 
 const VIEWS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year']] as const;
@@ -35,6 +36,7 @@ export default function Planner() {
         {!mob && (view === 'week' || view === 'day') && <button className={`btn sm ${showInbox ? '' : 'ghost'}`} onClick={() => setShowInbox(!showInbox)} title="Unscheduled tasks"><Icon n="inbox" s={14} />{unscheduled.length}</button>}
         <Menu button={<button className="btn sm" aria-label="Calendar filters"><Icon n="filter" s={14} /><span className="max-md:hidden">Calendars</span></button>}>{() => LAYERS.map(([k, l]) => <label key={k} className="flex items-center gap-2 px-2.5 h-8 cursor-pointer"><Check on={f[k] !== false} onChange={(on) => setUI({ calFilter: { ...f, [k]: on } })} label={l} /><span>{l}</span></label>)}</Menu>
         {mob ? <select className="inp !w-auto" value={view} onChange={(e) => go(cur, e.target.value as any)} aria-label="View">{[['agenda', 'Agenda'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> : <Seg value={view} onChange={(v) => go(cur, v)} opts={VIEWS as any} label="Planner view" />}
+        <Menu button={<button className="btn sm max-md:hidden" aria-label="Add a workout"><Icon n="fitness" s={14} />Workout</button>}>{(close) => WORKOUT_MENU.map(([k, l]) => <MenuItem key={k} onClick={() => { close(); newWorkout(cur, k); }}>{l}</MenuItem>)}</Menu>
         <button className="btn pri sm max-md:hidden" onClick={() => newEvent(cur)}><Icon n="plus" s={14} />Event</button>
       </div>
     </div>

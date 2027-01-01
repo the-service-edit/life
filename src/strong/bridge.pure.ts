@@ -7,3 +7,8 @@ export function stableId(s: string): string {
   const x = h.map((n) => (n >>> 0).toString(16).padStart(8, '0')).join('');
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-4${x.slice(13, 16)}-a${x.slice(17, 20)}-${x.slice(20, 32)}`;
 }
+
+/** A lifting session "lasting" longer than this was almost certainly a timer left running, so its length is not used. */
+export const LEFT_RUNNING_S = 6 * 3600;
+/** Minutes to show for a logged session, or null when the timer was plainly left running (or there is no end time). */
+export const sessionMinutes = (secs: number): number | null => (secs > 0 && secs <= LEFT_RUNNING_S ? Math.max(1, Math.round(secs / 60)) : null);

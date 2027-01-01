@@ -1,6 +1,6 @@
 # Functional test results
 
-Run 01 Jan 2027 12:10 (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **33 of 33 passed.**
+Run 01 Jan 2027 12:44 (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **34 of 34 passed.**
 
 These are automated browser tests in viewport emulation. They are not real-device tests: nothing here was run on a physical Mac or iPhone. See the README for what still needs your hands.
 
@@ -39,7 +39,7 @@ These are automated browser tests in viewport emulation. They are not real-devic
 | Timezone handling (interstate clients, daylight saving) | Pass | noon Adelaide = 9:30 am Perth in January and 10:30 am in July; 1 am Sydney in summer lands on the previous day in Perth |
 | Recurring events; month and year transitions | Pass | 31 Jan → 28 Feb (29 Feb in 2028); weekdays skip the weekend across New Year; a fortnightly series expands to 26 dates across 2027; Monday-start weeks |
 | Long task names | Pass | 360-character title truncates cleanly on Today, Tasks and both planner views |
-| Large dataset (3,000 tasks, 400 prospects) | Pass | route render times in ms: /today 573, /tasks/all 1349, /planner/month 121, /crm/board 267, /crm/table 279, /planner/year 177 |
+| Large dataset (3,000 tasks, 400 prospects) | Pass | route render times in ms: /today 528, /tasks/all 1192, /planner/month 124, /crm/board 248, /crm/table 252, /planner/year 156 |
 | Failed API request (wrong sign-in) | Pass | real request to the auth server was refused; the app said "That email and password do not match." and stayed usable |
 | Unavailable integrations / offline | Pass | with the network cut, the installed shell reloaded from the service worker and a new task survived a second reload |
 | Accessibility basics | Pass | every visible control on 8 screens has an accessible name; text and pill colour pairs measure text 15.7:1, muted 5.4:1, mutedOnSide 4.9:1, lav 6.7:1, yel 5.4:1, sage 5.7:1, pink 5.4:1, blue 5.9:1 |
@@ -47,5 +47,6 @@ These are automated browser tests in viewport emulation. They are not real-devic
 | Sidebar collapse, inspector resize and preferences persist | Pass | panel dragged from 380 to 501 px and remembered after reload |
 | Ins and outs for the year (Goals) | Pass | lines added one at a time and by pasting a list; edited, reordered, moved across, removed and restored; kept out of Notes; survive a reload; each year has its own lists |
 | CRM follow-ups stay on the CRM page until switched on; no photo on Today; holidays not duplicated | Pass | with the switch off a due follow-up is absent from Today, the Planner, the briefing and the sidebar count but still on the CRM page; one click or the Settings switch shows it; the Today card has no image after a photo is saved; 3 copies of a holiday became 1 on reopening |
+| Plan a run in the Planner; turn an event into a workout; an unnamed new record does not stop sync | Pass | on a phone, Today shows Focus and Shut down and Focus opens the task with its timer and a reachable Done button; Planner → Workout → Run made a planned run in the fitness colour that counts towards the week; an untitled event became a planned swim with its time kept, and undo restored it; a client call was not offered the buttons; unnamed events, tasks and clients are sent with an empty name |
 
 Uncaught page errors during the main run: 0

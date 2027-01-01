@@ -3,7 +3,7 @@
 import { api, initData } from '../../src/strong/api';
 import { MemoryStorage, exportBytes, flush } from '../../src/strong/db/sqlite';
 import * as cloud from '../../src/strong/cloud';
-import { stableId, garminType } from '../../src/strong/bridge.pure';
+import { stableId, garminType, sessionMinutes } from '../../src/strong/bridge.pure';
 
 let passed = 0, failed = 0;
 const ok = (c: any, name: string, extra = '') => { if (c) { passed++; console.log(`  ✓ ${name}`); } else { failed++; console.log(`  ✗ ${name} ${extra}`); } };
@@ -142,6 +142,8 @@ function fakeServer() {
   const ids = new Set(Array.from({ length: 5000 }, (_, i) => stableId(`strong:${i}:2027-01-04T06:10:00`)));
   ok(ids.size === 5000, 'no id collisions across 5,000 workouts');
   ok(garminType('running') === 'run' && garminType('lap_swimming') === 'swim' && garminType('strength_training') === 'strength' && garminType('cycling') === 'ride' && garminType('walking') === 'walk', 'Garmin activity types map correctly');
+  ok(sessionMinutes(21 * 60) === 21 && sessionMinutes(147 * 60) === 147 && sessionMinutes(20) === 1 && sessionMinutes(6 * 3600) === 360, 'a normal session keeps its real length');
+  ok(sessionMinutes(48 * 3600 + 21 * 60) === null && sessionMinutes(6 * 3600 + 1) === null && sessionMinutes(0) === null, 'a timer left running for hours (or with no end) gives no duration instead of a two-day block');
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

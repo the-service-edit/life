@@ -12,7 +12,7 @@ import { addDays, dow, today } from '../lib/dates';
 import type { Rec } from '../lib/schema';
 
 const SINCE = '2026-01-01';
-import { garminType, stableId } from './bridge.pure';
+import { LEFT_RUNNING_S, garminType, sessionMinutes, stableId } from './bridge.pure';
 export { garminType, stableId };
 const mins = (iso: string) => { const m = /T(\d{2}):(\d{2})/.exec(iso || ''); return m ? +m[1] * 60 + +m[2] : null; };
 const secsBetween = (a: string, b: string) => { const x = new Date(a).getTime(), y = new Date(b).getTime(); return Number.isFinite(x) && Number.isFinite(y) && y > x ? (y - x) / 1000 : 0; };
@@ -28,9 +28,9 @@ export function readStrong(): Mirrored[] {
   const liftDays = new Set<string>();
   for (const w of ws) {
     const date = String(w.started_at).slice(0, 10); liftDays.add(date);
-    const d = secsBetween(w.started_at, w.ended_at);
-    out.push({ ext: `strong:${w.id}:${w.started_at}`, title: w.name || 'Workout', type: 'strength', date, start: mins(w.started_at), duration: d ? Math.max(1, Math.round(d / 60)) : null, distanceKm: null, avgHr: null,
-      notes: [`${w.exercises} exercise${w.exercises === 1 ? '' : 's'}, ${w.sets} set${w.sets === 1 ? '' : 's'}`, w.notes].filter(Boolean).join('. '), completedAt: w.ended_at });
+    const d = secsBetween(w.started_at, w.ended_at), leftRunning = d > LEFT_RUNNING_S;
+    out.push({ ext: `strong:${w.id}:${w.started_at}`, title: w.name || 'Workout', type: 'strength', date, start: mins(w.started_at), duration: sessionMinutes(d), distanceKm: null, avgHr: null,
+      notes: [`${w.exercises} exercise${w.exercises === 1 ? '' : 's'}, ${w.sets} set${w.sets === 1 ? '' : 's'}`, leftRunning ? `The timer ran for ${Math.floor(d / 3600)}h ${Math.round((d % 3600) / 60)}m in Fitness, so it was probably left running; no duration is counted here` : '', w.notes].filter(Boolean).join('. '), completedAt: w.ended_at });
   }
   const acts = db.prepare('SELECT hash, activity_type, name, started_at, duration_s, distance_m, avg_hr FROM garmin_activities WHERE started_at >= ? ORDER BY started_at').all(SINCE);
   for (const a of acts) {

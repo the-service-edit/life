@@ -44,6 +44,7 @@ export default function Today() {
       <h1 className="!text-[2.15rem] max-md:!text-[1.75rem] mt-1.5">{head}</h1>
       <div className="muted text-[1.05rem] mt-1">{sub}</div>
       <input className="inp bare mt-2 !pl-0 font-medium" placeholder="Today's focus, in one line…" defaultValue={focusText} key={d + focusText} onBlur={(e) => e.target.value !== focusText && setSettings({ dayFocus: { ...Object.fromEntries(Object.entries(S.dayFocus || {}).slice(-13)), [d]: e.target.value } })} aria-label="Daily focus" />
+      {mob && <div className="mt-2.5" data-today="phone-actions">{actions}</div>}
       {soberHabit() && <div className="mt-3"><SoberCard /></div>}
       <div className="mt-3 empty:hidden"><CycleCard /></div>
       {S.demoLoaded && countDemo() > 0 && <div className="mt-3 flex items-center gap-2 px-3 py-2 rounded-lg c-yel"><Icon n="info" s={15} /><span className="flex-1">You are looking at demonstration data (amber dots).</span><button className="btn sm" onClick={() => { const n = removeDemo(); setSettings({ demoLoaded: false }); toast(`${n} demo records removed`); }}>Remove it</button></div>}

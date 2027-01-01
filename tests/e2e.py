@@ -402,13 +402,44 @@ def x13(br):
     assert not pg.errors, pg.errors; ctx.close()
     return 'with the switch off a due follow-up is absent from Today, the Planner, the briefing and the sidebar count but still on the CRM page; one click or the Settings switch shows it; the Today card has no image after a photo is saved; 3 copies of a holiday became 1 on reopening'
 
+@test('Also tested', 'Plan a run in the Planner; turn an event into a workout; an unnamed new record does not stop sync')
+def x14(br):
+    ctx = br.new_context(viewport={'width': 1440, 'height': 900}, timezone_id='Australia/Perth', locale='en-AU'); pg = boot(ctx, demo=False)
+    tom = L(pg, "L.addDays(L.today(), 1)"); go(pg, '/planner/week', 400)
+    pg.get_by_role('button', name='Add a workout').click(); pg.get_by_role('menuitem', name='Run').click(); pg.wait_for_timeout(300)
+    w = L(pg, "L.list('workouts').find(w => w.type === 'run')"); assert w and w['status'] == 'planned' and w['title'] == 'Run' and w['date'] == L(pg, 'L.today()'), f'workout not created as planned: {w}'
+    assert pg.locator('aside').get_by_text('Workout', exact=True).count() >= 1, 'inspector did not open on the new workout'
+    L(pg, f"(L.update('workouts', '{w['id']}', {{ date: '{tom}', start: 390, duration: 45 }}), 1)"); pg.wait_for_timeout(200)
+    it = L(pg, f"L.itemsBetween('{tom}', '{tom}').filter(i => i.c === 'workouts').map(i => [i.title, i.hue, i.start, i.done])"); assert it == [['Run', 'sage', 390, False]], f'not on the Planner as a fitness item: {it}'
+    assert L(pg, f"L.weekTraining('{tom}').planned") >= 1, 'does not count towards the week'
+    # an event that is really training becomes a workout in one tap, and one undo puts it back
+    e = L(pg, f"L.create('events', {{ title: '', kind: 'event', date: '{tom}', start: 420, duration: 60, allDay: false }})"); L(pg, f"(L.openRec('events', '{e['id']}'), 1)"); pg.wait_for_timeout(250)
+    pg.locator('[data-convert=workout]').get_by_role('button', name='Swim').click(); pg.wait_for_timeout(300)
+    sw = L(pg, "L.list('workouts').find(w => w.type === 'swim')"); assert sw and [sw['title'], sw['date'], sw['start'], sw['duration'], sw['status']] == ['Swim', tom, 420, 60, 'planned'] and not L(pg, f"L.get('events', '{e['id']}')"), f'event was not converted: {sw}'
+    L(pg, '(L.undo(), 1)'); pg.wait_for_timeout(200); assert L(pg, f"!!L.get('events', '{e['id']}')") and not L(pg, "L.list('workouts').some(w => w.type === 'swim')"), 'undo did not restore the event'
+    c = L(pg, f"L.create('events', {{ title: 'Client call', kind: 'event', date: '{tom}', start: 600, duration: 30 }})"); L(pg, f"(L.openRec('events', '{c['id']}'), 1)"); pg.wait_for_timeout(250)
+    assert pg.locator('[data-convert=workout]').count() == 0, 'work events should not be offered the workout buttons'
+    # the row sent to the database: a name that is still empty goes as an empty string, never as "nothing" (which the database refuses and which stopped sync)
+    rows = L(pg, "[L.toRow('events', { id: 'x', title: '', date: '2027-01-02' }).title, L.toRow('tasks', { id: 'x' }).title, L.toRow('clients', { id: 'x', name: '' }).name, L.toRow('events', { id: 'x', title: 'A', location: '' }).location, L.toRow('events', { id: 'x', title: 'Named', date: '2027-01-02' }).title]")
+    assert rows == ['', '', '', None, 'Named'], f'row mapping: {rows}'
+    assert not pg.errors, pg.errors; ctx.close()
+    # phone: Focus and Shut down are on Today (they were desktop-only)
+    ctx = br.new_context(viewport={'width': 440, 'height': 956}, has_touch=True, is_mobile=True, timezone_id='Australia/Perth', locale='en-AU'); pg = boot(ctx, demo=False)
+    L(pg, "(L.create('tasks', { title: 'Write the proposal', status: 'todo', date: L.today(), priority: 'must' }), 1)"); go(pg, '/today', 500)
+    row = pg.locator('[data-today=phone-actions]'); assert row.count() == 1 and row.get_by_role('button', name='Focus').is_enabled() and row.get_by_role('button', name='Shut down').count() == 1, 'Focus and Shut down missing on the phone Today'
+    row.get_by_role('button', name='Focus').click(); pg.wait_for_timeout(400)
+    fm = pg.evaluate("""() => { const done = [...document.querySelectorAll('button')].filter(b => b.offsetParent && /^Done$/.test(b.textContent.trim())).pop(); if (!done) return null; const r = done.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { onTop: t === done || done.contains(t), inView: r.bottom <= innerHeight && r.top >= 0, wide: document.documentElement.scrollWidth - innerWidth }; }""")
+    assert fm and fm['onTop'] and fm['inView'] and fm['wide'] <= 0 and L(pg, '!!L.getApp().focus') and pg.get_by_text('Write the proposal').count() >= 1, f'focus mode on a phone: {fm}'
+    assert not pg.errors, pg.errors; ctx.close()
+    return 'on a phone, Today shows Focus and Shut down and Focus opens the task with its timer and a reachable Done button; Planner → Workout → Run made a planned run in the fitness colour that counts towards the week; an untitled event became a planned swim with its time kept, and undo restored it; a client call was not offered the buttons; unnamed events, tasks and clients are sent with an empty name'
+
 def main():
     with sync_playwright() as p:
         br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         ctx = br.new_context(viewport={'width': 1920, 'height': 1080}, timezone_id='Australia/Perth', locale='en-AU', accept_downloads=True); pg = boot(ctx)
         for f in [t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18]: f(pg)
         t19(br); t20(pg)
-        x1(br); x2(pg); x3(pg); x4(pg); x5(pg); x6(pg); x7(br); x8(br); x9(pg); x10(pg); x11(pg); x12(pg); x13(br)
+        x1(br); x2(pg); x3(pg); x4(pg); x5(pg); x6(pg); x7(br); x8(br); x9(pg); x10(pg); x11(pg); x12(pg); x13(br); x14(br)
         errs = sorted(set(pg.errors)); br.close()
     ok = sum(1 for r in results if r[2] == 'PASS'); now = datetime.datetime.now().strftime('%d %b %Y %H:%M')
     md = [f'# Functional test results\n', f'Run {now} (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **{ok} of {len(results)} passed.**\n',
