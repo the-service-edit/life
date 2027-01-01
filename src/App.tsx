@@ -13,6 +13,7 @@ import Finance from './views/Finance';
 import Fitness from './views/Fitness';
 import Sober from './views/Sober';
 import Cycle from './views/Cycle';
+import Budget from './views/Budget';
 import { AIWorkspace, Notes, Personal } from './views/More';
 import { Integrations, Reviews, Settings } from './views/System';
 
@@ -21,7 +22,7 @@ function route(path: string): ReactNode {
   const top = path.split('/')[1];
   switch (top) {
     case 'planner': return <Planner />; case 'tasks': return <Tasks />; case 'inbox': return <Tasks inbox />; case 'goals': return <Goals />; case 'crm': return <CRM />;
-    case 'clients': return <Clients />; case 'projects': return <Projects />; case 'finance': return <Finance />; case 'ai': return <AIWorkspace />; case 'fitness': return <Fitness />; case 'sober': return <Sober />; case 'cycle': return <Cycle />;
+    case 'clients': return <Clients />; case 'projects': return <Projects />; case 'finance': return <Finance />; case 'ai': return <AIWorkspace />; case 'fitness': return <Fitness />; case 'sober': return <Sober />; case 'cycle': return <Cycle />; case 'budget': return <Budget />;
     case 'notes': return <Notes />; case 'personal': return <Personal />; case 'reviews': return <Reviews />; case 'settings': return <Settings />; case 'integrations': return <Integrations />;
     case 'business': return <HubPage kind="business" />; case 'more': return <HubPage kind="more" />; default: return <Today />;
   }

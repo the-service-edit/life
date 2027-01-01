@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { SoberCard } from './Sober';
 import { CycleCard } from './Cycle';
+import { WishCard } from './Budget';
 import { soberHabit } from '../lib/sober';
 import { create, get, getApp, list, nav, openRec, setApp, setSettings, settings, toast, update, useApp, useDB, useUI, setUI } from '../lib/store';
 import { addDays, diffDays, dow, fmtDate, fmtDur, fmtTime, monthEnd, monthStart, nowMin, today, weekStart } from '../lib/dates';
@@ -47,6 +48,7 @@ export default function Today() {
       {mob && <div className="mt-2.5" data-today="phone-actions">{actions}</div>}
       {soberHabit() && <div className="mt-3"><SoberCard /></div>}
       <div className="mt-3 empty:hidden"><CycleCard /></div>
+      <div className="mt-3 empty:hidden"><WishCard /></div>
       {S.demoLoaded && countDemo() > 0 && <div className="mt-3 flex items-center gap-2 px-3 py-2 rounded-lg c-yel"><Icon n="info" s={15} /><span className="flex-1">You are looking at demonstration data (amber dots).</span><button className="btn sm" onClick={() => { const n = removeDemo(); setSettings({ demoLoaded: false }); toast(`${n} demo records removed`); }}>Remove it</button></div>}
       {sync.status === 'setup' && <div className="mt-3 flex items-center gap-2 px-3 py-2 rounded-lg c-yel"><Icon n="cloudOff" s={15} /><span className="flex-1">{sync.error}</span></div>}
       {w.over > 0 && w.suggestions.length > 0 && <div className="mt-3 card p-3 border-[var(--peach-s)]">

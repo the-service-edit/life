@@ -2,7 +2,7 @@
 import json
 from playwright.sync_api import sync_playwright
 SIZES = [(3440, 1440), (2560, 1440), (2560, 1080), (1920, 1080), (1440, 900), (1024, 768), (440, 956), (430, 932), (414, 896), (402, 874), (390, 844), (956, 440)]
-ROUTES = ['/cycle', '/fitness/growth', '/today', '/planner/week', '/planner/month', '/planner/year', '/tasks/all', '/goals', '/goals/ins-and-outs', '/crm/board', '/crm/followups', '/clients', '/finance', '/fitness', '/fitness/routines', '/fitness/progress', '/fitness/more', '/fitness/settings', '/fitness/food', '/sober', '/notes', '/ai', '/personal', '/reviews/week', '/settings?tab=general', '/integrations']
+ROUTES = ['/budget', '/cycle', '/fitness/growth', '/today', '/planner/week', '/planner/month', '/planner/year', '/tasks/all', '/goals', '/goals/ins-and-outs', '/crm/board', '/crm/followups', '/clients', '/finance', '/fitness', '/fitness/routines', '/fitness/progress', '/fitness/more', '/fitness/settings', '/fitness/food', '/sober', '/notes', '/ai', '/personal', '/reviews/week', '/settings?tab=general', '/integrations']
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox']); rows = []
     for (w, h) in SIZES:
