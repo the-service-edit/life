@@ -356,13 +356,33 @@ def x11(pg):
     assert b['width'] > a['width'] + 80, (a['width'], b['width']); pg.reload(); pg.wait_for_timeout(700); assert abs(L(pg, "L.getUI().inspW") - b['width']) < 3
     return f"panel dragged from {int(a['width'])} to {int(b['width'])} px and remembered after reload"
 
+@test('Also tested', 'Ins and outs for the year (Goals)')
+def x12(pg):
+    go(pg, '/goals'); pg.get_by_role('tab', name='Ins and outs').click(); pg.wait_for_timeout(250); y = L(pg, "L.today().slice(0, 4)")
+    i, o = pg.get_by_label('Add to In'), pg.get_by_label('Add to Out')
+    for t in ['Morning writing', 'Saying no faster']: i.fill(t); i.press('Enter'); pg.wait_for_timeout(120)
+    o.fill('Checking email before 9'); o.press('Enter'); pg.wait_for_timeout(120)
+    pg.evaluate("(text) => { const el = document.querySelector('input[aria-label=\"Add to Out\"]'); const dt = new DataTransfer(); dt.setData('text/plain', text); el.focus(); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }", "- Doom scrolling\n2. Working weekends\n"); pg.wait_for_timeout(250)
+    rows = lambda side: L(pg, f"L.list('notes').filter(n => n.kind === 'in-out' && n.year === {y} && n.side === '{side}').sort((a, b) => a.order - b.order).map(n => n.title)")
+    assert rows('in') == ['Morning writing', 'Saying no faster'] and rows('out') == ['Checking email before 9', 'Doom scrolling', 'Working weekends'], (rows('in'), rows('out'))
+    e = pg.get_by_label('In: Saying no faster'); e.fill('Saying no sooner'); e.blur(); pg.wait_for_timeout(150); assert rows('in')[1] == 'Saying no sooner'
+    pg.get_by_role('button', name='Options for Working weekends').click(); pg.get_by_role('menuitem', name='Move up').click(); pg.wait_for_timeout(150); assert rows('out') == ['Checking email before 9', 'Working weekends', 'Doom scrolling']
+    pg.get_by_role('button', name='Options for Doom scrolling').click(); pg.get_by_role('menuitem', name='Move to In').click(); pg.wait_for_timeout(150); assert rows('in')[-1] == 'Doom scrolling' and 'Doom scrolling' not in rows('out')
+    pg.get_by_role('button', name='Options for Doom scrolling').click(); pg.get_by_role('menuitem', name='Remove').click(); pg.wait_for_timeout(150); assert 'Doom scrolling' not in rows('in')
+    pg.get_by_role('button', name='Undo').click(); pg.wait_for_timeout(200); assert 'Doom scrolling' in rows('in')
+    go(pg, '/notes'); assert pg.get_by_text('Morning writing').count() == 0, 'ins and outs should not clutter Notes'
+    pg.reload(); pg.wait_for_timeout(900); go(pg, '/goals/ins-and-outs'); pg.wait_for_timeout(300)
+    assert pg.get_by_label('In: Morning writing').count() == 1 and len(rows('out')) == 2, 'lists should survive a reload and open from their own link'
+    pg.get_by_role('button', name='Next year').click(); pg.wait_for_timeout(150); assert pg.get_by_label('In: Morning writing').count() == 0; pg.get_by_role('button', name='Previous year').click()
+    return 'lines added one at a time and by pasting a list; edited, reordered, moved across, removed and restored; kept out of Notes; survive a reload; each year has its own lists'
+
 def main():
     with sync_playwright() as p:
         br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         ctx = br.new_context(viewport={'width': 1920, 'height': 1080}, timezone_id='Australia/Perth', locale='en-AU', accept_downloads=True); pg = boot(ctx)
         for f in [t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18]: f(pg)
         t19(br); t20(pg)
-        x1(br); x2(pg); x3(pg); x4(pg); x5(pg); x6(pg); x7(br); x8(br); x9(pg); x10(pg); x11(pg)
+        x1(br); x2(pg); x3(pg); x4(pg); x5(pg); x6(pg); x7(br); x8(br); x9(pg); x10(pg); x11(pg); x12(pg)
         errs = sorted(set(pg.errors)); br.close()
     ok = sum(1 for r in results if r[2] == 'PASS'); now = datetime.datetime.now().strftime('%d %b %Y %H:%M')
     md = [f'# Functional test results\n', f'Run {now} (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **{ok} of {len(results)} passed.**\n',

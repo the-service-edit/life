@@ -32,7 +32,7 @@ extras.notes = ({ rec }) => <div className="flex flex-wrap gap-1.5 mb-1 items-ce
 
 export function Notes() {
   useDB(); const [kind, setKind] = useState('all'), [q, setQ] = useState(''), [tag, setTag] = useState(''), [quick, setQuick] = useState(''), mob = useMobile();
-  const all = list('notes').filter((n) => n.kind !== 'memory'), tags = [...new Set(all.flatMap((n) => n.tags || []))].sort(), counts = all.reduce((m, n) => { m[n.kind || 'note'] = (m[n.kind || 'note'] || 0) + 1; return m; }, {} as Record<string, number>);
+  const all = list('notes').filter((n) => n.kind !== 'memory' && n.kind !== 'in-out'), tags = [...new Set(all.flatMap((n) => n.tags || []))].sort(), counts = all.reduce((m, n) => { m[n.kind || 'note'] = (m[n.kind || 'note'] || 0) + 1; return m; }, {} as Record<string, number>);
   const shown = all.filter((n) => (kind === 'all' || (n.kind || 'note') === kind) && (!tag || (n.tags || []).includes(tag)) && (!q || `${n.title} ${n.body} ${(n.tags || []).join(' ')} ${n.url}`.toLowerCase().includes(q.toLowerCase()))).sort((a, b) => +!!b.pinned - +!!a.pinned || b.updatedAt.localeCompare(a.updatedAt));
   const add = () => { if (!quick.trim()) return; const url = /https?:\/\/\S+/.exec(quick)?.[0]; create('notes', { title: quick.trim().slice(0, 140), kind: kind === 'all' ? (url ? 'link' : 'note') : kind, url: url || null, date: today(), tags: tag ? [tag] : [] }); setQuick(''); };
   const kinds = NOTE_KINDS.filter((k) => k !== 'memory');
