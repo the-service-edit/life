@@ -82,7 +82,7 @@ function ListCol({ kind, title, hue }: { kind: string; title: string; hue: strin
     <input className="inp bare mt-1" placeholder="Add and press Enter" value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && t.trim()) { create('notes', { title: t.trim(), kind, date: today() }); setT(''); } }} aria-label={`Add to ${title}`} /></div></div>;
 }
 export function Personal() {
-  useDB(); const [tab, setTab] = useState('dates'), d = today(), mob = useMobile(), wk = weekDays(d), habits = list('habits').filter((h) => !h.archived && h.kind !== 'sober'), [hab, setHab] = useState('');
+  useDB(); const [tab, setTab] = useState('dates'), d = today(), mob = useMobile(), wk = weekDays(d), habits = list('habits').filter((h) => !h.archived && !h.kind), [hab, setHab] = useState('');
   const dates = itemsBetween(d, addDays(d, 180), { tasks: false, workouts: false, deliverables: false, followups: false, finance: false, goals: false }).filter((i) => (['birthday', 'anniversary', 'trip'].includes(i.kind) || i.rec.category === 'personal' || i.rec.protected) && i.multi !== 'mid' && i.multi !== 'end');
   const mems = list('notes').filter((n) => n.kind === 'memory').sort((a, b) => (b.date || b.createdAt).localeCompare(a.date || a.createdAt)), byMonth = mems.reduce((m, n) => { const k = monthStart(n.date || n.createdAt.slice(0, 10)); (m[k] ||= []).push(n); return m; }, {} as Record<string, Rec[]>);
   const addDate = (kind: string, title: string) => { const e = create('events', { title, kind, category: 'personal', date: d, allDay: true, recur: kind === 'birthday' || kind === 'anniversary' ? { freq: 'yearly' } : null }); openRec('events', e.id); };

@@ -162,7 +162,7 @@ function Setup() {
 }
 
 function Month({ h, y, m, d, photos, onOpen }: { h: Rec; y: number; m: number; d: string; photos: PhotoMeta[]; onOpen: (date: string) => void }) {
-  const first = `${y}-${String(m + 1).padStart(2, '0')}-01`, off = dow(first), n = daysInMonth(y, m), has = new Set(photos.map((p) => p.date));
+  const first = `${y}-${String(m + 1).padStart(2, '0')}-01`, off = dow(first), n = daysInMonth(y, m + 1), has = new Set(photos.map((p) => p.date));
   const bg: Record<DayStatus, string> = { af: 'var(--sage-s)', drank: 'var(--pink-s)', none: 'var(--bd)', before: 'transparent', future: 'transparent' };
   return (
     <div>

@@ -328,7 +328,7 @@ def x8(br):
 @test('Also tested', 'Accessibility basics')
 def x9(pg):
     bad = {}
-    for r in ['/today', '/tasks/all', '/crm/board', '/planner/week', '/fitness', '/sober', '/settings?tab=general', '/finance']:
+    for r in ['/today', '/tasks/all', '/crm/board', '/planner/week', '/fitness', '/sober', '/cycle', '/settings?tab=general', '/finance']:
         go(pg, r, 300)
         n = pg.evaluate("""[...document.querySelectorAll('button, a, input, select, textarea')].filter(e => e.offsetParent && !(e.innerText || '').trim() && !e.getAttribute('aria-label') && !e.getAttribute('title') && !e.getAttribute('placeholder') && !(e.id && document.querySelector('label[for="' + e.id + '"]')) && !e.closest('label') && e.type !== 'hidden').length""")
         if n: bad[r] = n

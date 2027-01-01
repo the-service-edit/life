@@ -11,7 +11,7 @@ async function boot() {
   initSync();
   // Offline app shell. Skipped where service workers are unavailable (some embedded previews).
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  if (local) { const [store, logic, dates, io, sober, photos] = await Promise.all([import('./lib/store'), import('./lib/logic'), import('./lib/dates'), import('./lib/io'), import('./lib/sober'), import('./lib/photos')]); (window as any).__life = { ...store, ...logic, ...dates, ...io, ...sober, ...photos }; } // test hook, local builds only
+  if (local) { const [store, logic, dates, io, sober, photos, cycle] = await Promise.all([import('./lib/store'), import('./lib/logic'), import('./lib/dates'), import('./lib/io'), import('./lib/sober'), import('./lib/photos'), import('./lib/cycle')]); (window as any).__life = { ...store, ...logic, ...dates, ...io, ...sober, ...photos, ...cycle }; } // test hook, local builds only
   if ('serviceWorker' in navigator && import.meta.env.PROD && (location.protocol === 'https:' || local)) {
     try { const { registerSW } = await import('virtual:pwa-register'); registerSW({ immediate: true }); } catch { /* not available */ }
   }

@@ -319,7 +319,7 @@ export function periodSummary(a: string, b: string) {
     workoutsDone: w.filter((x) => x.status === 'done').length, workoutsPlanned: w.length, trainingMinutes: sum(w.filter((x) => x.status === 'done'), (x) => num(x.duration)),
     fin, goals, achieved: list('goals').filter((g) => g.status === 'achieved' && inRange(isoDay(g.updatedAt), a, b)),
     memories: list('notes').filter((n) => n.kind === 'memory' && inRange(n.date || isoDay(n.createdAt), a, b)),
-    profit: profitability(a, b), habits: list('habits').filter((h) => !h.archived).map((h) => ({ h, n: (h.log || []).filter((x: string) => inRange(x, a, b)).length })),
+    profit: profitability(a, b), habits: list('habits').filter((h) => !h.archived && h.kind !== 'cycle' && h.kind !== 'cycle-day').map((h) => ({ h, n: (h.log || []).filter((x: string) => inRange(x, a, b)).length })),
   };
 }
 export function forecast(a: string) { // planned work vs available hours for the week starting a

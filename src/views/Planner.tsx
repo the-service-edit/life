@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { create, list, nav, openRec, setUI, update, useApp, useDB, useUI, settings } from '../lib/store';
+import { CycleMark } from './Cycle';
 import { MONL, MON, addDays, addMonths, daysInMonth, dow, fmtDate, fmtTime, isoWeek, monthEnd, monthGrid, monthStart, quarterOf, quarterStart, today, weekDays, weekStart, ymd, DOW_SHORT, getTz } from '../lib/dates';
 import { itemsBetween, type Item } from '../lib/logic';
 import { Check, Empty, Icon, Menu, Pill, Seg, useMobile } from '../ui/kit';
@@ -45,13 +46,13 @@ export default function Planner() {
     </div>
   );
   const dayHead = (d: string, big?: boolean) => <div className={`flex-none border-b border-bd2 px-1.5 pt-1.5 pb-1 min-h-[58px] ${d === t ? 'bg-sel/40' : ''}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => dropOnDay(e, d)}>
-    <button className="flex items-baseline gap-1.5 border-0 bg-transparent p-0 mb-1" onClick={() => go(d, 'day')}><span className={`cap ${d === t ? '!text-tx' : ''}`}>{DOW_SHORT[dow(d)]}</span><span className={`num font-semibold ${big ? 'text-[1.2rem]' : ''} ${d === t ? 'bg-act text-act-tx rounded-md px-1.5' : ''}`}>{+d.slice(8)}</span></button>
+    <button className="flex items-baseline gap-1.5 border-0 bg-transparent p-0 mb-1" onClick={() => go(d, 'day')}><span className={`cap ${d === t ? '!text-tx' : ''}`}>{DOW_SHORT[dow(d)]}</span><span className={`num font-semibold ${big ? 'text-[1.2rem]' : ''} ${d === t ? 'bg-act text-act-tx rounded-md px-1.5' : ''}`}>{+d.slice(8)}</span><CycleMark d={d} /></button>
     <div className="flex flex-col gap-0.5"><AllDayChips items={byDay[d] || []} max={big ? 14 : 3} /></div></div>;
 
   let body;
   if (mob && (view === 'week' || app.path.endsWith('/agenda') || view === ('agenda' as any))) {
     const start = view === 'week' ? weekStart(cur) : cur, ag = itemsBetween(start, addDays(start, view === 'week' ? 6 : 20), f);
-    body = <div className="scroll flex-1 px-3 pb-28">{Array.from({ length: view === 'week' ? 7 : 21 }, (_, i) => addDays(start, i)).map((d) => { const its = ag.filter((x) => x.date === d); if (!its.length && view !== 'week' && d !== t) return null; return <div key={d} className="mt-4"><button className="flex items-baseline gap-2 border-0 bg-transparent p-0 mb-1.5" onClick={() => go(d, 'day')}><span className={`font-semibold ${d === t ? '' : 'muted'}`}>{d === t ? 'Today' : fmtDate(d, 'long')}</span>{d === t && <span className="muted">{fmtDate(d, 'dm')}</span>}</button>
+    body = <div className="scroll flex-1 px-3 pb-28">{Array.from({ length: view === 'week' ? 7 : 21 }, (_, i) => addDays(start, i)).map((d) => { const its = ag.filter((x) => x.date === d); if (!its.length && view !== 'week' && d !== t) return null; return <div key={d} className="mt-4"><button className="flex items-baseline gap-2 border-0 bg-transparent p-0 mb-1.5" onClick={() => go(d, 'day')}><span className={`font-semibold ${d === t ? '' : 'muted'}`}>{d === t ? 'Today' : fmtDate(d, 'long')}</span>{d === t && <span className="muted">{fmtDate(d, 'dm')}</span>}<CycleMark d={d} /></button>
       {its.length ? <div className="card divide-y divide-bd2">{its.map((it) => <div key={it.key} className="flex items-center gap-2.5 px-3 min-h-[46px]" onClick={() => openRec(it.c, it.id)}>{it.c === 'tasks' || it.c === 'workouts' ? <Check on={!!it.done} onChange={() => toggleItem(it)} round={it.c === 'workouts'} /> : <i className="w-2.5 h-2.5 rounded-[3px] mx-[3px]" style={{ background: `var(--${it.hue}-s)` }} />}<span className={`flex-1 trunc font-medium ${it.done ? 'done-t' : ''}`}>{it.title}</span><span className="muted num text-[.88rem] whitespace-nowrap">{it.start != null ? fmtTime(it.start) : ''}</span></div>)}</div> : <div className="faint text-[.9rem]">Nothing planned</div>}</div>; })}</div>;
   } else if (view === 'day' || view === 'week') {
     const days = view === 'day' ? [cur] : weekDays(cur);
@@ -66,7 +67,7 @@ export default function Planner() {
     body = <div className="flex-1 min-h-0 flex flex-col"><div className="grid grid-cols-7 flex-none border-b border-bd2">{DOW_SHORT.map((d) => <div key={d} className="cap px-2 py-1.5 max-md:text-center">{mob ? d[0] : d}</div>)}</div>
       <div className="grid grid-cols-7 grid-rows-6 flex-1 min-h-0">{grid.map((d, i) => { const its = byDay[d] || [], off = d.slice(0, 7) !== m; return (
         <div key={d} className={`border-b border-r border-bd2 p-1 min-w-0 min-h-0 overflow-hidden flex flex-col gap-0.5 ${off ? 'bg-bg2/60' : ''} ${i % 7 > 4 && !off ? 'bg-bg2/40' : ''}`} onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('drop-on'); }} onDragLeave={(e) => e.currentTarget.classList.remove('drop-on')} onDrop={(e) => { e.currentTarget.classList.remove('drop-on'); dropOnDay(e, d); }} onDoubleClick={() => newEvent(d)}>
-          <button className={`self-start border-0 num text-[.88rem] leading-none px-1.5 py-1 rounded-md ${d === t ? 'bg-act text-act-tx font-semibold' : off ? 'bg-transparent faint' : 'bg-transparent font-medium'}`} onClick={() => go(d, 'day')} aria-label={fmtDate(d, 'full')}>{+d.slice(8) === 1 && !mob ? `1 ${MON[+d.slice(5, 7) - 1]}` : +d.slice(8)}</button>
+          <div className="flex items-center gap-1 self-start"><button className={`border-0 num text-[.88rem] leading-none px-1.5 py-1 rounded-md ${d === t ? 'bg-act text-act-tx font-semibold' : off ? 'bg-transparent faint' : 'bg-transparent font-medium'}`} onClick={() => go(d, 'day')} aria-label={fmtDate(d, 'full')}>{+d.slice(8) === 1 && !mob ? `1 ${MON[+d.slice(5, 7) - 1]}` : +d.slice(8)}</button><CycleMark d={d} /></div>
           {mob ? <div className="flex flex-wrap gap-[3px] px-1">{its.slice(0, 6).map((it) => <i key={it.key} className="w-[6px] h-[6px] rounded-full" style={{ background: `var(--${it.hue}-s)` }} />)}</div> : <>{its.slice(0, max).map((it) => <ItemChip key={it.key} it={it} time />)}{its.length > max && <button className="text-left text-[.8rem] muted px-1.5 border-0 bg-transparent" onClick={() => go(d, 'day')}>+{its.length - max} more</button>}</>}
         </div>); })}</div></div>;
   } else if (view === 'quarter') {

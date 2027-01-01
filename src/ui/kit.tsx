@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtDur } from '../lib/dates';
 
@@ -18,7 +19,7 @@ const I: Record<string, string> = {
   board: 'M4 4h5v16H4zM10.500 4h5v10h-5zM17 4h3v7h-3z', table: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0', pin: 'M9 3h6l-1 6 3 3H7l3-3zM12 12v9', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   repeat: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4', timer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4M9 2h6', phone: 'M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z', mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
   map: 'M12 21s-6-5.500-6-10a6 6 0 0 1 12 0c0 4.500-6 10-6 10zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', trend: 'M3 17l6-6 4 4 8-8M15 7h6v6', focus: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', menu: 'M4 7h16M4 12h16M4 17h16', image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M8.500 9.500h.01',
-  moonStar: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z', wand: 'M4 20L15 9M13 7l2 2M17 3v3M21 7h-3M19 12v2M9 3v2', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.500h.01', lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
+  cycle: 'M12 5a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15zM12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', moonStar: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z', wand: 'M4 20L15 9M13 7l2 2M17 3v3M21 7h-3M19 12v2M9 3v2', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.500h.01', lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
 };
 export function Icon({ n, s = 16, className = '', fill }: { n: string; s?: number; className?: string; fill?: boolean }) {
   return <svg width={s} height={s} viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={'flex-none ' + className} aria-hidden="true"><path d={I[n] || I.info} /></svg>;
@@ -69,15 +70,15 @@ export function Modal({ title, onClose, children, footer, w = 520, full }: { tit
   const mob = useMobile(), ref = useRef<HTMLDivElement>(null);
   useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', h, true); return () => window.removeEventListener('keydown', h, true); }, [onClose]);
   useLayoutEffect(() => { const el = ref.current?.querySelector<HTMLElement>('[autofocus],input,textarea,select,button.pri'); el?.focus(); }, []);
-  return (
+  // Drawn at the top of the page, outside whatever scrolling area opened it, so nothing (the phone nav bar included) can sit on top of it.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex no-print" style={{ background: 'rgba(15,15,20,.32)', alignItems: mob ? 'flex-end' : 'flex-start', justifyContent: 'center', paddingTop: mob ? 0 : '10vh' }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} role="dialog" aria-modal="true" className={`bg-bg flex flex-col ${mob ? 'w-full rounded-t-2xl sheet-in' : 'rounded-xl fade-in border border-bd'}`} style={{ width: mob ? '100%' : w, maxWidth: '100vw', maxHeight: mob ? (full ? '100dvh' : '88dvh') : '80vh', height: mob && full ? '100dvh' : undefined, boxShadow: 'var(--shadow)', paddingBottom: mob ? 'var(--sab)' : 0, paddingTop: mob && full ? 'var(--sat)' : 0 }}>
         {title != null && <div className="flex items-center gap-2 px-4 h-12 border-b border-bd flex-none"><div className="font-semibold trunc flex-1">{title}</div><button className="btn ghost icon sm" onClick={onClose} aria-label="Close"><Icon n="x" /></button></div>}
         <div className="scroll flex-1 min-h-0">{children}</div>
         {footer && <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-bd flex-none">{footer}</div>}
       </div>
-    </div>
-  );
+    </div>, document.body);
 }
 
 // ── small charts (SVG; no chart library) ────────────────────────────────────
