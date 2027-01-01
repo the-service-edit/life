@@ -1,4 +1,4 @@
-# End-to-end check of the alcohol-free tracker in a real browser: set-up, check-in, streak rules, the daily photo,
+# End-to-end check of the alcohol-free tracker in a real browser: set-up, counting by itself, drink days, the daily photo,
 # compare, drink days, the linked goal, import from Clearing, and photo sync between two "devices" through the real
 # sync code against a stand-in server (no real login is used).
 import json, sys, base64, time, re, traceback, urllib.parse
@@ -67,26 +67,24 @@ def main():
             # ── A. set-up, check-in, rules ────────────────────────────────────
             ctx, pg = new_page(br); pg.goto(LIFE); pg.wait_for_timeout(700); pg.get_by_text('Start empty on this device').click(); pg.wait_for_timeout(400)
             go(pg, '/today'); ok('A1. nothing about it shows until you start it', pg.locator('[data-sober="today-card"]').count() == 0)
-            go(pg, '/sober'); ok('A2. first visit asks for day one', pg.get_by_text('When is day one?').count() == 1 and pg.locator('input[type=date]').input_value() == L(pg, 'L.today()'))
+            go(pg, '/sober'); ok('A2. first visit asks when you started, offering today and the time now', pg.get_by_text('When did you start?').count() == 1 and pg.locator('input[type=date]').input_value() == L(pg, 'L.today()') and abs(int(pg.locator('input[type=time]').input_value()[:2]) * 60 + int(pg.locator('input[type=time]').input_value()[3:]) - L(pg, 'L.nowMin()')) <= 1)
             pg.get_by_role('button', name='Start', exact=True).click(); pg.wait_for_timeout(400)
             h = L(pg, "L.soberHabit()"); g = L(pg, "L.list('goals').find(g => g.measure === 'sober')"); t = L(pg, 'L.today()');  left = (__import__("datetime").date(int(t[:4]), 12, 31) - __import__("datetime").date.fromisoformat(t)).days + 1
             ok('A3. tracker starts today with a linked goal for the rest of the year', h and h['startDate'] == t and g and g['targetValue'] == left and g['targetDate'] == t[:4] + '-12-31', f"goal: {g['title']}, target {g['targetValue']} days" if g else '')
-            ok('A4. nothing is counted before you mark it', L(pg, "(() => { const s = L.soberStats(L.soberHabit()); return s.streak === 0 && s.afYear === 0 && s.today === 'none'; })()"))
-            pg.get_by_role('button', name='Alcohol-free today').first.click(); pg.wait_for_timeout(300)
             s = L(pg, "L.soberStats(L.soberHabit())"); gp = L(pg, "L.goalProgress(L.list('goals').find(g => g.measure === 'sober'))")
-            ok('A5. checking in counts today and moves the goal', s['streak'] == 1 and s['afYear'] == 1 and gp['cur'] == 1 and gp['auto'], f"streak {s['streak']}, goal {gp['label']}")
+            ok('A4. it counts by itself: today is alcohol-free and the goal has moved with nothing ticked', s['today'] == 'af' and s['streak'] == 1 and s['afYear'] == 1 and gp['cur'] == 1 and gp['auto'] and pg.get_by_role('button', name='Alcohol-free today').count() == 0, f"goal {gp['label']}")
+            ok('A5. the page has one button for a drink and no daily tick', pg.get_by_role('button', name='I had a drink').count() == 1 and h.get('clockMin') is not None)
             go(pg, '/today'); card = pg.locator('[data-sober="today-card"]').first
-            ok('A6. Today shows the clock and that you are checked in', card.count() == 1 and card.locator('[data-sober="today-clock"]').count() == 1 and 'Done' in card.inner_text())
+            ok('A6. Today shows the clock', card.count() == 1 and card.locator('[data-sober="today-clock"]').count() == 1 and card.get_by_role('button', name='Alcohol-free today').count() == 0)
             go(pg, '/goals'); ok('A7. the goal shows on Goals with live progress', pg.get_by_text('Alcohol-free in ' + t[:4]).count() >= 1)
-            # streak rules on a longer history (set through the store, read through the same code the screen uses)
+            # the calendar rules on a longer history (read through the same code the screen uses)
             r = L(pg, """(() => { const h = L.soberHabit(), t = L.today(), day = (n) => L.addDays(t, -n); const base = { ...h, startDate: day(20) };
-              const run = (log, slips = []) => L.soberStats({ ...base, log, slips }, t);
-              const ten = Array.from({ length: 10 }, (_, i) => day(i + 1));
-              return { unmarkedToday: run(ten).streak, withToday: run([...ten, t]).streak, gap: run([...ten.filter((d) => d !== day(4)), t]).streak, slip: run([...ten, t], [day(4)]), best: run([day(20), day(19), day(18), day(17), day(16), day(15), day(2), day(1)]).best, future: L.statusOf(base, L.addDays(t, 1), t), before: L.statusOf(base, day(21), t) }; })()""")
-            ok('A8. an unmarked today does not break yesterday\'s run', r['unmarkedToday'] == 10 and r['withToday'] == 11)
-            ok('A9. an unmarked day in the past stops the run there (nothing is assumed)', r['gap'] == 4)
-            ok('A10. a drink day restarts the run but keeps the year\'s count', r['slip']['streak'] == 4 and r['slip']['afYear'] >= 1 and r['slip']['drankYear'] <= 1 and r['slip']['afTotal'] == 10, f"run {r['slip']['streak']}, alcohol-free days kept {r['slip']['afTotal']}")
-            ok('A11. longest run is remembered; future and pre-start days cannot be marked', r['best'] == 6 and r['future'] == 'future' and r['before'] == 'before')
+              const run = (slips = []) => L.soberStats({ ...base, slips }, t);
+              return { clean: run(), slip: run([day(4)]), two: run([day(4), day(12)]), today: run([t]), future: L.statusOf(base, L.addDays(t, 1), t), before: L.statusOf(base, day(21), t), mid: L.statusOf(base, day(9), t), drank: L.statusOf({ ...base, slips: [day(4)] }, day(4), t) }; })()""")
+            ok('A8. every day since the start counts without being ticked', r['clean']['streak'] == 21 and r['clean']['afTotal'] == 21 and r['clean']['best'] == 21 and r['mid'] == 'af')
+            ok('A9. a drink day is the only thing that breaks a run', r['slip']['streak'] == 4 and r['slip']['afTotal'] == 20 and r['slip']['best'] == 16 and r['drank'] == 'drank', f"run {r['slip']['streak']}, kept {r['slip']['afTotal']}, longest {r['slip']['best']}")
+            ok('A10. two drink days: each one is taken out, the rest stay', r['two']['afTotal'] == 19 and r['two']['streak'] == 4 and r['today']['streak'] == 0 and r['today']['afTotal'] == 20)
+            ok('A11. days to come and days before the start are neither', r['future'] == 'future' and r['before'] == 'before')
 
             # ── B. the daily photo ────────────────────────────────────────────
             go(pg, '/sober'); pg.locator('input[aria-label="Upload a photo"]').first.set_input_files('/tmp/p3.jpg'); pg.wait_for_timeout(1500)
@@ -95,7 +93,7 @@ def main():
             pg.locator('input[aria-label="Upload a photo"]').first.set_input_files('/tmp/not-a-photo.jpg'); pg.wait_for_timeout(800)
             ok('B2. a file that is not a photo is refused with a message, nothing saved', len(L(pg, "L.listPhotos('sober')")) == 1 and pg.get_by_text('could not be read as a photo').count() >= 1)
             # make day one a week ago so earlier days can take photos, then add two through the day sheet
-            L(pg, "L.update('habits', L.soberHabit().id, { startDate: L.addDays(L.today(), -7), log: [0,1,2,3,4,5,6,7].map(n => L.addDays(L.today(), -n)) })"); pg.wait_for_timeout(300)
+            L(pg, "L.update('habits', L.soberHabit().id, { startDate: L.addDays(L.today(), -7), clockMin: 0 })"); pg.wait_for_timeout(300)
             for n, f in [(7, '/tmp/p1.jpg'), (3, '/tmp/p2.jpg')]:
                 d = L(pg, f"L.addDays(L.today(), -{n})"); want = int(d[:4]); shown = int(pg.locator('.card h3').filter(has_text=re.compile(r'^\d{4}$')).first.inner_text())
                 if shown != want: pg.get_by_role('button', name='Previous year' if want < shown else 'Next year').click(); pg.wait_for_timeout(200)
@@ -111,14 +109,16 @@ def main():
             pg.get_by_role('button', name='Play the change').click(); pg.wait_for_timeout(1700); ok('B8. play runs through every photo in order', pg.get_by_role('dialog').get_by_text('Day 8 ·').count() == 1); pg.keyboard.press('Escape')
             pg.reload(); pg.wait_for_timeout(1200); go(pg, '/sober', 900)
             loaded = pg.evaluate("Promise.all([...document.querySelectorAll('img[alt^=\"Photo from\"]')].map(i => i.decode().then(() => i.naturalWidth).catch(() => 0)))")
-            ok('B9. photos and check-ins survive a reload', len(L(pg, "L.listPhotos('sober')")) == 3 and L(pg, "L.soberStats(L.soberHabit()).streak") == 8 and all(w > 300 for w in loaded), f'full images decode at {loaded}')
-            go(pg, '/today'); card = pg.locator('[data-sober="today-card"]').first; c = L(pg, 'L.soberClock(L.soberHabit())'); ok('B10. Today shows the clock and no photo (photos stay on the Sober page)', card.locator('img').count() == 0 and pg.locator('.card img').count() == 0 and c['days'] in (6, 7) and f"{c['days']} days" in ' '.join(card.inner_text().split()) and 'photo taken' in card.inner_text(), ' '.join(card.inner_text().split())[:90])
+            ok('B9. photos and the count survive a reload', len(L(pg, "L.listPhotos('sober')")) == 3 and L(pg, "L.soberStats(L.soberHabit()).streak") == 8 and all(w > 300 for w in loaded), f'full images decode at {loaded}')
+            go(pg, '/today'); card = pg.locator('[data-sober="today-card"]').first; c = L(pg, 'L.soberClock(L.soberHabit())'); ok('B10. Today shows the clock and no photo (photos stay on the Sober page)', card.locator('img').count() == 0 and pg.locator('.card img').count() == 0 and c['days'] == 7 and '7 days' in ' '.join(card.inner_text().split()) and 'Photo taken today' in card.inner_text(), ' '.join(card.inner_text().split())[:90])
 
             # ── C. a drink day, notes, removing a photo ───────────────────────
-            go(pg, '/sober'); pg.get_by_role('button', name='I drank today').click(); pg.wait_for_timeout(250); confirm(pg, 'Log it')
-            s = L(pg, "L.soberStats(L.soberHabit())"); ok('C1. logging a drink day needs confirming, restarts the run, keeps the rest', s['today'] == 'drank' and s['streak'] == 0 and s['afYear'] + s['drankYear'] >= 1 and s['afTotal'] == 7 and s['best'] == 7, f"run {s['streak']}, alcohol-free days kept {s['afTotal']}, longest run {s['best']}")
-            pg.get_by_role('button', name='Undo').click(); pg.wait_for_timeout(200); pg.get_by_role('button', name='Alcohol-free today').first.click(); pg.wait_for_timeout(200)
-            ok('C2. it can be undone', L(pg, "L.soberStats(L.soberHabit()).streak") == 8)
+            go(pg, '/sober'); pg.get_by_role('button', name='I had a drink').click(); pg.wait_for_timeout(250); ok('C0. "I had a drink" asks before resetting', pg.get_by_role('dialog').get_by_text('Reset the clock?').count() == 1 and L(pg, "L.soberStats(L.soberHabit()).today") == 'af'); confirm(pg, 'Yes, reset it')
+            s = L(pg, "L.soberStats(L.soberHabit())"); c = L(pg, "L.soberClock(L.soberHabit())"); hh = L(pg, "L.soberHabit()")
+            ok('C1. confirming resets the clock to zero from that moment and keeps the days before', s['today'] == 'drank' and s['streak'] == 0 and s['afTotal'] == 7 and c['running'] and c['days'] == 0 and c['minutes'] <= 1 and c['daysAll'] == 7 and c['best'] == 7 and t in hh['slipAt'] and '0 minutes' in ' '.join(pg.locator('[data-sober="clock"]').inner_text().split()), f"clock {c['days']}d {c['minutes']}m, days kept {c['daysAll']}, longest run {c['best']}")
+            ok('C1b. the page says when it was reset', pg.locator('[data-sober="reset-note"]').get_by_text('Clock reset at').count() == 1)
+            pg.get_by_role('button', name='Undo').click(); pg.wait_for_timeout(250); c = L(pg, "L.soberClock(L.soberHabit())")
+            ok('C2. it can be undone, and the clock goes back to where it was', L(pg, "L.soberStats(L.soberHabit()).streak") == 8 and c['days'] == 7 and t not in L(pg, "L.soberHabit().slipAt"))
             d3 = L(pg, "L.addDays(L.today(), -3)"); shown = int(pg.locator('.card h3').filter(has_text=re.compile(r'^\d{4}$')).first.inner_text())
             if shown != int(d3[:4]): pg.get_by_role('button', name='Previous year' if int(d3[:4]) < shown else 'Next year').click(); pg.wait_for_timeout(200)
             pg.get_by_role('button', name=re.compile('^' + re.escape(L(pg, f"L.fmtDate('{d3}', 'long')")))).first.click(); pg.wait_for_timeout(300)
@@ -127,23 +127,23 @@ def main():
             with pg.expect_download() as dl: dlg.get_by_role('button', name='Save a copy').click()
             ok('C4. a photo can be saved out as a file', dl.value.suggested_filename.startswith('alcohol-free-day-5-') and dl.value.suggested_filename.endswith('.jpg'), dl.value.suggested_filename)
             dlg.get_by_role('button', name='Delete', exact=True).click(); pg.wait_for_timeout(250); pg.get_by_role('dialog').last.get_by_role('button', name='Delete photo').click(); pg.wait_for_timeout(500)
-            ok('C5. deleting a photo needs confirming and leaves the day\'s mark alone', len(L(pg, "L.listPhotos('sober')")) == 2 and L(pg, f"L.statusOf(L.soberHabit(), '{d3}')") == 'af')
+            ok('C5. deleting a photo needs confirming and leaves the day alone', len(L(pg, "L.listPhotos('sober')")) == 2 and L(pg, f"L.statusOf(L.soberHabit(), '{d3}')") == 'af')
             pg.keyboard.press('Escape')
 
             # ── D. import from Clearing ───────────────────────────────────────
-            L(pg, "L.update('habits', L.soberHabit().id, { startDate: L.today(), log: [L.today()], slips: [] })")
-            before = L(pg, "({ n: L.listPhotos('sober').length, log: L.soberHabit().log.length })")
+            L(pg, "L.update('habits', L.soberHabit().id, { startDate: '2026-12-28', clockMin: 1200, slips: [], slipAt: {} })")
+            before = L(pg, "({ n: L.listPhotos('sober').length })")
             with pg.expect_file_chooser() as fc: pg.get_by_role('button', name='Tracker options').click(); pg.get_by_role('menuitem', name='Import from Clearing').click()
             fc.value.set_files('/tmp/clearing-data.json'); pg.wait_for_timeout(1800)
             a = L(pg, "({ n: L.listPhotos('sober').length, h: L.soberHabit(), p: !!L.photoOn('sober', '2026-12-30') })")
-            ok('D1. a Clearing data file brings in its marked days and photos', a['n'] == before['n'] + 1 and a['p'] and '2026-12-29' in a['h']['log'] and '2026-12-30' in a['h']['log'] and '2026-12-31' in a['h']['slips'] and a['h']['startDate'] == '2026-12-29', f"day one now {a['h']['startDate']}")
+            ok('D1. a Clearing data file brings in its photos and drink days, and does not move when you started', a['n'] == before['n'] + 1 and a['p'] and a['h']['slips'] == ['2026-12-31'] and a['h']['startDate'] == '2026-12-28' and a['h']['clockMin'] == 1200, f"start still {a['h']['startDate']}, drink days {a['h']['slips']}")
             with pg.expect_file_chooser() as fc: pg.get_by_role('button', name='Tracker options').click(); pg.get_by_role('menuitem', name='Import from Clearing').click()
             fc.value.set_files('/tmp/clearing-data.json'); pg.wait_for_timeout(1200)
-            ok('D2. importing the same file twice adds nothing', L(pg, "L.listPhotos('sober').length") == a['n'] and len(L(pg, "L.soberHabit().log")) == len(a['h']['log']))
+            ok('D2. importing the same file twice adds nothing', L(pg, "L.listPhotos('sober').length") == a['n'] and L(pg, "L.soberHabit().slips") == ['2026-12-31'])
             ok('D3. no page errors on the desktop run', not pg.errors, '; '.join(pg.errors[:3])); ctx.close()
 
             # ── E. phone layout ───────────────────────────────────────────────
-            ctx, pg = new_page(br, mobile=True); start(pg); pg.get_by_role('button', name='Alcohol-free today').first.click(); pg.wait_for_timeout(200)
+            ctx, pg = new_page(br, mobile=True); start(pg)
             cam = pg.locator('input[aria-label="Take a photo"]').first
             upl = pg.locator('input[aria-label="Upload a photo"]').first
             ok('E1. on a phone there are two buttons: Take photo (camera) and Upload photo (library, camera or files)', cam.get_attribute('capture') == 'user' and upl.get_attribute('capture') is None and upl.get_attribute('accept').startswith('image/*') and pg.get_by_role('button', name='Take photo', exact=True).count() == 1 and pg.get_by_role('button', name='Upload photo', exact=True).count() == 1)
