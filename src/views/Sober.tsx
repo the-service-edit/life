@@ -1,9 +1,10 @@
 // Alcohol-free tracker: a clock that counts by itself from when she started, money saved, the year at a glance, and
 // one photo a day to compare over time. "I had a drink" resets the clock and keeps everything before it.
+// Two more tabs hold the words (./SoberWords): a journal of how she feels, and her reasons and reflections.
 import { useEffect, useRef, useState } from 'react';
-import { confirmDo, nav, toast, update, useDB } from '../lib/store';
+import { confirmDo, nav, toast, update, useApp, useDB } from '../lib/store';
 import { addDays, daysInMonth, dow, fmtDate, fmtTime, fmtTime24, nowMin, parseTime, today, zoned, MONL } from '../lib/dates';
-import { clockMin, daysFrom, hadDrink, setDay, setNote, setSpend, setStart, soberClock, soberHabit, soberStats, spendPerDay, startSober, statusOf, SPEND_PER, type DayStatus, type SoberClock, type SpendPer } from '../lib/sober';
+import { clockMin, daysFrom, hadDrink, setDay, setSpend, setStart, soberClock, soberHabit, soberStats, spendPerDay, startSober, statusOf, SPEND_PER, type DayStatus, type SoberClock, type SpendPer } from '../lib/sober';
 import { money } from '../lib/logic';
 import { addPhoto, fullUrl, localOnly, photoBlob, photoOn, photosTemporary, removePhoto, setLocalOnly, syncPhotos, usePhotoSync, usePhotos, type PhotoMeta } from '../lib/photos';
 import { useSync } from '../lib/sync';
@@ -11,8 +12,12 @@ import { download, pickFile } from '../lib/io';
 import type { Rec } from '../lib/schema';
 import { Icon, Menu, MenuItem, Modal, Progress, Seg, useMobile } from '../ui/kit';
 import { Page } from '../ui/parts';
+import { whyCards } from '../lib/soberjournal';
+import { DayJournal, JournalTab, Reader, WhyStrip, WhyTab } from './SoberWords';
 
 const KIND = 'sober';
+type Tab = 'tracker' | 'journal' | 'why';
+const TABS: [Tab, string][] = [['tracker', 'Tracker'], ['journal', 'Journal'], ['why', 'My why']];
 const dayNo = (h: Rec, date: string) => daysFrom(h.startDate, date) + 1;
 /** "Day 8" for a photo or a day; days from before she started have no number. */
 const dayName = (h: Rec, date: string) => (date < h.startDate ? 'Before you started' : `Day ${dayNo(h, date)}`);
@@ -77,7 +82,8 @@ export function SoberCard() {
 // ── page ────────────────────────────────────────────────────────────────────
 export default function Sober() {
   useDB(); const h = soberHabit(), mob = useMobile(), d = today(), photos = usePhotos(KIND), ps = usePhotoSync(), sync = useSync();
-  const [open, setOpen] = useState<string | null>(null), [play, setPlay] = useState(false), [year, setYear] = useState(+d.slice(0, 4)), [, force] = useState(0), [prefs, setPrefs] = useState(false), now = useNow();
+  const [open, setOpen] = useState<string | null>(null), [play, setPlay] = useState(false), [year, setYear] = useState(+d.slice(0, 4)), [, force] = useState(0), [prefs, setPrefs] = useState(false), [read, setRead] = useState<string | null>(null), now = useNow();
+  const path = useApp().path, tab: Tab = /^\/sober\/journal/.test(path) ? 'journal' : /^\/sober\/why/.test(path) ? 'why' : 'tracker';
   const pick = usePick((f) => savePhoto(d, f));
   if (!h) return <Setup />;
   const s = soberStats(h, d), hasToday = photos.some((p) => p.date === d), startYear = +s.start.slice(0, 4), c = soberClock(h, now);
@@ -96,7 +102,7 @@ export default function Sober() {
       <MenuItem icon="upload" onClick={() => { close(); importClearing(); }}>Import from Clearing</MenuItem>
       <MenuItem icon="lock" onClick={() => { close(); toggleLocal(); }}>{localOnly() ? 'Sync photos again' : 'Keep photos on this device only'}</MenuItem>
       <MenuItem icon="edit" onClick={() => { close(); setOpen(s.start); }}>Open day one</MenuItem>
-      <MenuItem icon="trash" danger onClick={() => { close(); confirmDo({ title: 'Stop tracking?', body: 'The tracker is hidden. Your marked days, notes and photos are kept and come back if you start again from the same record in Personal planning → Habits.', ok: 'Stop tracking', danger: true, fn: () => { update('habits', h.id, { archived: true }); } }); }}>Stop tracking</MenuItem>
+      <MenuItem icon="trash" danger onClick={() => { close(); confirmDo({ title: 'Stop tracking?', body: 'The tracker is hidden. Your days, journal, reasons and photos are kept and come back if you start again from the same record in Personal planning → Habits.', ok: 'Stop tracking', danger: true, fn: () => { update('habits', h.id, { archived: true }); } }); }}>Stop tracking</MenuItem>
     </>}</Menu>
   </>;
   const photoNote = photosTemporary() ? 'This browser is blocking storage, so photos will not be kept after you close it.' : localOnly() ? 'Photos stay on this device only.' : !sync.email ? 'Photos are on this device only until you sign in.' : ps.status === 'error' ? `Photos could not sync: ${ps.error}` : ps.waiting ? `${plural(ps.waiting, 'photo')} still uploading.` : 'Photos are private to your login and the same on all your devices.';
@@ -132,7 +138,7 @@ export default function Sober() {
       <div className="mt-4 flex gap-2 flex-wrap">
         {hasToday ? <button className="btn !h-[44px]" onClick={() => setOpen(d)}><Icon n="image" s={16} />Today's photo</button>
           : <>{mob && <button className="btn pri !h-[44px]" onClick={pick.camera}><Icon n="image" s={16} />Take photo</button>}<button className={`btn !h-[44px] ${mob ? '' : 'pri'}`} onClick={pick.upload}><Icon n="upload" s={16} />{mob ? 'Upload photo' : 'Upload today’s photo'}</button></>}
-        <button className="btn !h-[44px] ml-auto max-md:ml-0" onClick={drink}>I had a drink</button>
+        <span className="flex gap-2 flex-wrap ml-auto max-md:ml-0">{whyCards().length > 0 && <button className="btn ghost !h-[44px]" onClick={() => setRead('Before you decide')} data-sober="pause">Thinking about a drink?</button>}<button className="btn !h-[44px]" onClick={drink}>I had a drink</button></span>
       </div>
       {s.today === 'drank' && <div className="mt-3 px-3 py-2 rounded-lg c-pink flex items-center gap-2 flex-wrap" data-sober="reset-note"><span className="flex-1">{h.slipAt?.[d] ? `Clock reset at ${at(new Date(h.slipAt[d]), now)}.` : 'Today is marked as a drink day.'} {plural(s.afYear, 'alcohol-free day')} this year still {s.afYear === 1 ? 'stands' : 'stand'}.</span><button className="btn sm" onClick={() => setDay(h, d, null)}>Undo</button></div>}
       <div className="grid grid-cols-3 mt-4 border-t border-bd2 pt-3 gap-3">
@@ -152,7 +158,7 @@ export default function Sober() {
       <div className="grid gap-x-5 gap-y-4 grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4">
         {Array.from({ length: 12 }, (_, m) => <Month key={m} h={h} y={year} m={m} d={d} photos={photos} onOpen={setOpen} />)}
       </div>
-      <div className="faint text-[.8rem] mt-3">Days fill in by themselves. Tap a day to add a note or its photo, or to mark it as a drink day. A dot means that day has a photo.</div>
+      <div className="faint text-[.8rem] mt-3">Days fill in by themselves. Tap a day to add to its journal or its photo, or to mark it as a drink day. A dot means that day has a photo.</div>
     </div>
   );
   const gallery = (
@@ -170,13 +176,18 @@ export default function Sober() {
     </div>
   );
   return (
-    <Page title="Sober" sub={`Started ${fmtTime(clockMin(h))}, ${fmtDate(s.start, 'full')}.`} actions={actions}>
-      {/* phone: check-in, photos, then the year. Wide: check-in and year on the left, photos down the right. */}
-      <div className="grid gap-4 items-start xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-w-[1900px]">
-        <div className="min-w-0 xl:col-start-1 xl:row-start-1">{checkin}</div>
-        <div className="min-w-0 xl:col-start-2 xl:row-start-1 xl:row-span-2">{gallery}</div>
-        <div className="min-w-0 xl:col-start-1 xl:row-start-2">{calendar}</div>
-      </div>
+    <Page title="Sober" sub={`Started ${fmtTime(clockMin(h))}, ${fmtDate(s.start, 'full')}.`} actions={actions}
+      toolbar={<Seg value={tab} onChange={(t) => nav(t === 'tracker' ? '/sober' : '/sober/' + t)} opts={TABS} label="Sober section" />}>
+      {tab === 'journal' && <JournalTab h={h} />}
+      {tab === 'why' && <WhyTab h={h} onRead={() => setRead('My why')} />}
+      {/* phone: her why, check-in, photos, then the year. Wide: check-in and year on the left, photos down the right. */}
+      {tab === 'tracker' && <div className="grid gap-4 items-start xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-w-[1900px]">
+        <div className="min-w-0 xl:col-span-2"><WhyStrip onRead={() => setRead('My why')} /></div>
+        <div className="min-w-0 xl:col-start-1 xl:row-start-2">{checkin}</div>
+        <div className="min-w-0 xl:col-start-2 xl:row-start-2 xl:row-span-2">{gallery}</div>
+        <div className="min-w-0 xl:col-start-1 xl:row-start-3">{calendar}</div>
+      </div>}
+      {read && <Reader lead={read} onClose={() => setRead(null)} />}
       {open && <DaySheet h={h} date={open} onClose={() => setOpen(null)} onGo={setOpen} photos={photos} />}
       {play && <Timelapse h={h} photos={photos} onClose={() => setPlay(false)} />}
       {prefs && <ClockSheet h={h} c={c} onClose={() => setPrefs(false)} />}
@@ -249,8 +260,7 @@ function Month({ h, y, m, d, photos, onOpen }: { h: Rec; y: number; m: number; d
 }
 
 function DaySheet({ h, date, onClose, onGo, photos }: { h: Rec; date: string; onClose: () => void; onGo: (d: string) => void; photos: PhotoMeta[] }) {
-  const d = today(), mob = useMobile(), st = statusOf(h, date, d), p = photos.find((x) => x.date === date), pick = usePick((f) => savePhoto(date, f)), [note, setNoteText] = useState<string>(h.dayNotes?.[date] || '');
-  useEffect(() => { setNoteText(h.dayNotes?.[date] || ''); }, [date]);
+  const d = today(), mob = useMobile(), st = statusOf(h, date, d), p = photos.find((x) => x.date === date), pick = usePick((f) => savePhoto(date, f));
   const prev = addDays(date, -1), next = addDays(date, 1);
   const save = async () => { const b = await photoBlob(KIND, date); if (b) download(`alcohol-free-day-${dayNo(h, date)}-${date}.jpg`, b); else toast('The full photo is on your other device and could not be fetched right now.', { kind: 'err' }); };
   return (
@@ -263,7 +273,7 @@ function DaySheet({ h, date, onClose, onGo, photos }: { h: Rec; date: string; on
             <div className="flex gap-2 mt-2 flex-wrap"><button className="btn sm" onClick={pick.upload}><Icon n="upload" s={12} />Replace</button><button className="btn sm" onClick={save}><Icon n="download" s={12} />Save a copy</button><button className="btn sm danger" onClick={() => confirmDo({ title: 'Delete this photo?', body: 'It is removed from this device and from your other devices. This cannot be undone.', ok: 'Delete photo', danger: true, fn: () => { removePhoto(KIND, date); } })}>Delete</button></div></div>
             : <div className="flex gap-2 flex-wrap">{mob && <button className="btn !h-[44px]" onClick={pick.camera}><Icon n="image" s={15} />Take a photo</button>}<button className="btn max-md:!h-[44px]" onClick={pick.upload}><Icon n="upload" s={15} />Upload a photo</button></div>}
         </div>
-        <label><span className="lbl">Note</span><textarea className="inp mt-1.5" rows={3} placeholder="How you feel, what helped, what was hard" value={note} onChange={(e) => setNoteText(e.target.value)} onBlur={() => note !== (h.dayNotes?.[date] || '') && setNote(h, date, note)} /></label>
+        <DayJournal date={date} />
       </div>
     </Modal>
   );

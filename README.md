@@ -8,7 +8,7 @@ Built for one person. Not a template.
 
 | | |
 |---|---|
-| **Complete and tested** | App shell (sidebar, resizable inspector, command palette, quick capture, focus mode, undo, dark mode). Today, Planner (day, week, month, quarter, year), Tasks, Goals (with an Ins and outs list for each year), CRM, Clients, Projects, Finance, Sober (alcohol-free tracker with a daily photo, see [docs/SOBER.md](docs/SOBER.md)), Cycle (period tracker, see [docs/CYCLE.md](docs/CYCLE.md)), Fitness (the STRONG workout app itself, see [docs/FITNESS.md](docs/FITNESS.md)), AI Workspace, Notes, Personal planning, Reviews, Settings, Integrations. Local storage that survives reloads and works offline. Backup, CSV, calendar (.ics) and prospect import. Database schema, row-level security and sync rules (tested on Postgres 17). |
+| **Complete and tested** | App shell (sidebar, resizable inspector, command palette, quick capture, focus mode, undo, dark mode). Today, Planner (day, week, month, quarter, year), Tasks, Goals (with an Ins and outs list for each year), CRM, Clients, Projects, Finance, Sober (alcohol-free tracker with a daily photo, a journal and a "My why" page, see [docs/SOBER.md](docs/SOBER.md)), Cycle (period tracker, see [docs/CYCLE.md](docs/CYCLE.md)), Fitness (the STRONG workout app itself, see [docs/FITNESS.md](docs/FITNESS.md)), AI Workspace, Notes, Personal planning, Reviews, Settings, Integrations. Local storage that survives reloads and works offline. Backup, CSV, calendar (.ics) and prospect import. Database schema, row-level security and sync rules (tested on Postgres 17). |
 | **Built, needs one step from you** | Cross-device sync and the live TSE CRM link. Both need the migration applied to your Supabase project and your first sign-in. Until then the app runs in device-only mode. |
 | **Not built** | Live Google Calendar sync, push notifications, model-generated AI briefing, file uploads (attachments are links), a native Mac wrapper. Each is listed with the reason in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) and under Known limitations below. |
 
@@ -34,6 +34,7 @@ npm run test:strong    # the STRONG engine's own tests plus the Fitness sync rul
 npm run test:fitness   # Fitness end to end in Chrome, including a backup from the original STRONG build (see the header of tests/strong_flow.py)
 npm run test:sober     # the alcohol-free tracker end to end in Chrome
 npm run test:sober-clock  # the Sober clock (days and hours from 4 pm) and money saved, with the time held fixed
+npm run test:sober-words  # the Sober journal, "My why" and the questions, end to end in Chrome
 npm run test:cycle     # the period tracker end to end in Chrome
 npm run test:budget    # the one-new-thing wish list end to end in Chrome
 npm run test:income    # the income plan end to end in Chrome
