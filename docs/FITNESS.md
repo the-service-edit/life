@@ -54,7 +54,7 @@ Both have row-level security limited to `user_id = auth.uid()` and no access for
 | STRONG's own engine tests, run against the copy | `npm run test:strong` | 223 checks: logging, PRs, volume, reports, Garmin import, nutrition, backup round-trip, schema upgrade |
 | Sync rules | `npm run test:strong` | 37 checks against the real engine with a stand-in server: push, pull, quiet housekeeping, conflict, both resolutions, upload race, offline, signed out, photos |
 | Database | `npm run test:sql` | 13 checks on the two tables: ownership, version check, other-user and public-key isolation, rollback |
-| Browser, end to end | `npm run test:fitness` | 27 checks: a backup exported by the original STRONG build imports with identical history; a workout is logged and reaches the calendar; two browser "devices" stay the same through the real sync code |
+| Browser, end to end | `npm run test:fitness` | 30 checks: a backup exported by the original STRONG build imports with identical history; a workout is logged and reaches the calendar; two browser "devices" stay the same through the real sync code |
 
 The browser sync test uses a stand-in for the server. Sync with a real login on two real devices has not been run by anyone but you.
 

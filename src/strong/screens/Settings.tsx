@@ -16,6 +16,8 @@ export function SettingsScreen({ settings, onChange }: { settings: Settings; onC
 
   async function importStrong(files: FileList | null) {
     if (!files || !files[0]) return;
+    // LIFE: a STRONG backup picked here by mistake is sent to the backup import instead of being refused as "not a CSV".
+    try { const head = new TextDecoder().decode(new Uint8Array(await files[0].slice(0, 16).arrayBuffer())); if (head.startsWith('IRONLOG2') || head.startsWith('SQLite format 3')) { await importBackup(files); if (strongRef.current) strongRef.current.value = ''; return; } } catch { /* fall through to CSV */ }
     setBusy(true); setStrongMsg(null);
     try {
       const { workouts, warnings } = parseStrongCsv(await files[0].text());
@@ -116,14 +118,15 @@ export function SettingsScreen({ settings, onChange }: { settings: Settings; onC
 
 
       <Card className="p-4">
-        <div className="text-[14px] font-semibold mb-1">Import from Strong</div>
+        <div className="text-[14px] font-semibold mb-1">Import a CSV from the Strong app</div>
         <p className="text-[12.5px] text-mut leading-relaxed mb-3">
-          Bring your workout history from the Strong app (Settings → Export Data → CSV).
+          For the separate app called Strong (its Settings → Export Data → CSV). Moving from your own
+          STRONG app? Use <span className="font-medium">Import backup</span> above with the ironlog-backup file.
           History, PRs, and suggested weights all carry over. Weights import as-is, so set
           your units above to match Strong first. Safe to re-import — duplicates are skipped.
         </p>
-        <Button small kind="ghost" disabled={busy} onClick={() => strongRef.current?.click()}>Import Strong CSV</Button>
-        <input ref={strongRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => importStrong(e.target.files)} />
+        <Button small kind="ghost" disabled={busy} onClick={() => strongRef.current?.click()}>Import CSV</Button>
+        <input ref={strongRef} type="file" aria-label="CSV file to import" className="hidden" onChange={(e) => importStrong(e.target.files)} />
         {strongMsg && <div className="text-[12.5px] mt-2 text-mut">{strongMsg}</div>}
       </Card>
 

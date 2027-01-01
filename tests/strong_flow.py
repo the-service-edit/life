@@ -133,6 +133,19 @@ def main():
             ok('B5. no page errors on the phone run', not pg.errors, '; '.join(pg.errors[:3]))
             ctx.close()
 
+            # ── B6. the two other ways in ─────────────────────────────────────
+            ctx, pg = new_page(br, mobile=True); pg.goto(LIFE); pg.wait_for_timeout(700); pg.get_by_text('Start empty on this device').click(); pg.wait_for_timeout(400)
+            go(pg, '/fitness', 2500); fr = pg.locator('.strong-frame.main')
+            shown = fr.get_by_role('button', name='Import my STRONG backup').count() == 1; top = fr.get_by_text('Bring your STRONG history across').bounding_box()
+            fr.locator('input[aria-label="STRONG backup file"]').first.set_input_files(BK); pg.wait_for_timeout(4500); go(pg, '/fitness/history', 1500)
+            ok('B6. empty Fitness shows one obvious import button at the top of Home, and it imports the backup', shown and top and top['y'] < 200 and fr.locator('text=/sets ·/').count() >= 9 and fr.get_by_role('button', name='Import my STRONG backup').count() == 0, f"{fr.locator('text=/sets ·/').count()} workouts; button gone once there is history")
+            ctx.close()
+            ctx, pg = new_page(br, mobile=True); pg.goto(LIFE); pg.wait_for_timeout(700); pg.get_by_text('Start empty on this device').click(); pg.wait_for_timeout(400)
+            go(pg, '/fitness/settings', 2500); fr = pg.locator('.strong-frame.main'); csv = fr.locator('input[aria-label="CSV file to import"]')
+            nofilter = csv.get_attribute('accept') is None; csv.set_input_files(BK); pg.wait_for_timeout(4500); go(pg, '/fitness/history', 1500)
+            ok('B7. picking the backup with the CSV button still imports it (not refused as "not a CSV")', nofilter and fr.locator('text=/sets ·/').count() >= 9, f"{fr.locator('text=/sets ·/').count()} workouts")
+            ok('B8. no page errors on these runs', not pg.errors, '; '.join(pg.errors[:3])); ctx.close()
+
             # ── C. two devices through the real sync code ─────────────────────
             ctxA, a = new_page(br, mobile=True); ctxA.route('**/rxwjactnfsrakpagbiit.supabase.co/**', serve)
             a.goto(LIFE); a.wait_for_timeout(700); a.get_by_text('Start empty on this device').click(); a.wait_for_timeout(400)

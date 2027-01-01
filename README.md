@@ -12,7 +12,7 @@ Built for one person. Not a template.
 | **Built, needs one step from you** | Cross-device sync and the live TSE CRM link. Both need the migration applied to your Supabase project and your first sign-in. Until then the app runs in device-only mode. |
 | **Not built** | Live Google Calendar sync, push notifications, model-generated AI briefing, file uploads (attachments are links), a native Mac wrapper. Each is listed with the reason in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) and under Known limitations below. |
 
-Test evidence: [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md) (32 browser tests through the real interface), `npm run test:sql` (47 database tests), `npm run test:strong` (260 Fitness engine and sync-rule tests), `npm run test:fitness` (27 end-to-end Fitness tests) and `npm run test:sober` (42 end-to-end tracker tests).
+Test evidence: [docs/TEST-RESULTS.md](docs/TEST-RESULTS.md) (32 browser tests through the real interface), `npm run test:sql` (47 database tests), `npm run test:strong` (260 Fitness engine and sync-rule tests), `npm run test:fitness` (30 end-to-end Fitness tests) and `npm run test:sober` (42 end-to-end tracker tests).
 
 ## Why it is built this way
 

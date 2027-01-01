@@ -81,6 +81,7 @@ export default function StrongApp() {
   const [showWorkout, setShowWorkout] = useState(false);
   const [rev, setRev] = useState(0); // bumps when data changed underneath the screens
   const [weigh, setWeigh] = useState<{ last: { date: string; weight: number } | null } | null>(null);
+  const [total, setTotal] = useState<number | null>(null); // finished workouts on this device; 0 means there is no history yet
   const [look, setLookState] = useState<Look>(readLook);
   const setLook = (l: Look) => { setLookState(l); try { localStorage.setItem(LOOK_KEY, l); } catch { /* not remembered */ } };
   const scroller = useRef<HTMLDivElement>(null), [wrap, width] = useWidth();
@@ -99,6 +100,7 @@ export default function StrongApp() {
       setUnits(b.settings.units); setBoot(b);
       setActiveId(b.active_workout ? b.active_workout.id : null); if (!b.active_workout) setShowWorkout(false);
       setRev((x) => x + 1); mirror();
+      api.stats.overview().then((o) => { if (live) setTotal(o.total_workouts); }).catch(() => {});
     }, (e) => { if (live) setFailed(String(e?.message || e)); });
     return () => { live = false; };
   }, [cloud.rev]);
@@ -142,6 +144,7 @@ export default function StrongApp() {
     setActiveId(null); setShowWorkout(false);
     quiet(() => api.backup.cloud.now(true)).catch(() => {}); // safeguard the just-finished session
     setRev((x) => x + 1); mirror(); void check();
+    api.stats.overview().then((o) => setTotal(o.total_workouts)).catch(() => {});
     nav(''); // refresh home
   }
   const resumeDuplicate = () => { api.workouts.active().then((w) => { if (w) { setActiveId(w.id); setShowWorkout(true); } }); };
@@ -168,6 +171,15 @@ export default function StrongApp() {
             </header>
 
             {cloud.status === 'conflict' && <ConflictCard />}
+            {total === 0 && (base === '' || base === 'history' || base === 'growth') && (
+              <div className="px-4 pt-3">
+                <Card className="p-4 border-accent/50">
+                  <div className="text-[15px] font-semibold">Bring your STRONG history across</div>
+                  <p className="text-[12.5px] text-mut leading-relaxed mt-1 mb-3">In your old STRONG app: More → Settings → Export backup. Then choose that <span className="font-medium">ironlog-backup</span> file here. Routines, history, PRs, bodyweight and photos all come with it.</p>
+                  <ImportBackup label="Import my STRONG backup" askFirst={false} />
+                </Card>
+              </div>
+            )}
 
             {/* routes */}
             <div key={rev}>
@@ -294,6 +306,19 @@ function ConflictCard() {
   );
 }
 
+// One button that takes a STRONG backup file. No file-type filter: iPhone greys out types it does not recognise.
+function ImportBackup({ label, askFirst, small }: { label: string; askFirst: boolean; small?: boolean }) {
+  const ref = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false);
+  const run = async (f: File | undefined) => {
+    if (ref.current) ref.current.value = ''; if (!f) return;
+    if (askFirst && !window.confirm('Importing a backup REPLACES all current Fitness data on this device. Continue?')) return;
+    setBusy(true);
+    try { await api.backup.import(f); showToast('Backup imported', 'ok'); void check(); setTimeout(() => location.reload(), 900); }
+    catch (e: any) { showToast(/not a database|Not a STRONG/i.test(e?.message || '') ? 'That file is not a STRONG backup. Choose the file named ironlog-backup…' : e?.message || 'Import failed'); setBusy(false); }
+  };
+  return <><Button small={small} disabled={busy} onClick={() => ref.current?.click()}>{busy ? 'Importing…' : label}</Button><input ref={ref} type="file" aria-label="STRONG backup file" className="hidden" onChange={(e) => run(e.target.files?.[0])} /></>;
+}
+
 function WeighIn({ last, onClose }: { last: { date: string; weight: number } | null; onClose: (saved: boolean) => void }) {
   const [v, setV] = useState(''), [busy, setBusy] = useState(false), n = Number(v.replace(',', '.'));
   const save = async () => { setBusy(true); try { await api.bodyweight.add(todayISO(), inKg(n) as number); showToast(`Weight logged: ${fmtWeight(inKg(n))}`, 'ok'); onClose(true); } catch (e: any) { showToast(e?.message || 'Enter a valid weight'); setBusy(false); } };
@@ -329,6 +354,11 @@ function LifeCard({ look, setLook, signedIn }: { look: Look; setLook: (l: Look) 
           {stashed && <Button small kind="ghost" onClick={saveStash}>Save the copy set aside ({stashed.from}, {fmtDate(stashed.at)})</Button>}
         </div>
         <p className="text-[12.5px] text-mut leading-relaxed mt-3">Finished workouts and Garmin activities show on LIFE's Today, Planner and Goals automatically.</p>
+      </Card>
+      <Card className="p-4">
+        <div className="text-[14px] font-semibold mb-1">Move your STRONG history in</div>
+        <p className="text-[12.5px] text-mut leading-relaxed mb-3">In your old STRONG app: More → Settings → Export backup. Then choose that ironlog-backup file here. It replaces what is in Fitness on this device.</p>
+        <ImportBackup label="Import my STRONG backup" askFirst small />
       </Card>
       <Card className="p-4">
         <div className="text-[14px] font-semibold mb-1">Weigh-in</div>
