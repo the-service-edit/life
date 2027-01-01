@@ -146,6 +146,18 @@ def main():
             ok('B7. picking the backup with the CSV button still imports it (not refused as "not a CSV")', nofilter and fr.locator('text=/sets ·/').count() >= 9, f"{fr.locator('text=/sets ·/').count()} workouts")
             ok('B8. no page errors on these runs', not pg.errors, '; '.join(pg.errors[:3])); ctx.close()
 
+            # ── B9. sheets on a phone, with the scrolling area layered the way iPhone Safari layers it ──
+            ctx, pg = new_page(br, mobile=True); pg.goto(LIFE); pg.wait_for_timeout(700); pg.get_by_text('Start empty on this device').click(); pg.wait_for_timeout(400)
+            go(pg, '/fitness', 2500); fr = pg.locator('.strong-frame.main'); fr.locator('input[aria-label="STRONG backup file"]').first.set_input_files(BK); pg.wait_for_timeout(4500)
+            pg.add_style_tag(content='.strong-scroll{isolation:isolate}'); go(pg, '/fitness/progress', 1500); fr.get_by_role('button', name='＋ Log').click(); pg.wait_for_timeout(500)
+            fr.locator('input[inputmode="decimal"]').last.fill('59.1')
+            info = pg.evaluate("""() => { const fr = document.querySelector('.strong-frame.main'); const save = [...fr.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save');
+              const r = save.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), d = fr.querySelector('input[type=date]'), dr = d.getBoundingClientRect(), pr = d.parentElement.getBoundingClientRect();
+              return { onTop: top === save || save.contains(top), small: [...fr.querySelectorAll('input:not([type=file]):not([type=checkbox]), select, textarea')].filter(i => parseFloat(getComputedStyle(i).fontSize) < 16).length, dateFits: dr.right <= pr.right + 0.5 }; }""")
+            if info['onTop']: fr.get_by_role('button', name='Save', exact=True).click(); pg.wait_for_timeout(900)
+            ok('B9. Log bodyweight on a phone: Save is not hidden behind the tab bar, and it saves', info['onTop'] and fr.locator('input[type=date]').count() == 0 and fr.get_by_text('59.1').count() >= 1, json.dumps(info))
+            ok('B10. no field in Fitness has text under 16px on a phone (under 16px makes iPhone zoom the page), and the date field stays inside the sheet', info['small'] == 0 and info['dateFits'], json.dumps(info)); ctx.close()
+
             # ── C. two devices through the real sync code ─────────────────────
             ctxA, a = new_page(br, mobile=True); ctxA.route('**/rxwjactnfsrakpagbiit.supabase.co/**', serve)
             a.goto(LIFE); a.wait_for_timeout(700); a.get_by_text('Start empty on this device').click(); a.wait_for_timeout(400)

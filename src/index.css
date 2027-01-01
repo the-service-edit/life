@@ -91,7 +91,7 @@ select.inp { appearance: none; padding-right: 24px; background-image: url("data:
 .kbd { font-size: .78rem; border: 1px solid var(--bd); border-radius: 4px; padding: 0 5px; background: var(--bg); color: var(--tx2); line-height: 1.5; }
 .tbl { width: 100%; border-collapse: collapse; } .tbl th { text-align: left; font-weight: 500; color: var(--tx2); font-size: .85rem; padding: 7px 10px; border-bottom: 1px solid var(--bd); white-space: nowrap; position: sticky; top: 0; background: var(--bg); z-index: 1; }
 .tbl td { padding: 7px 10px; border-bottom: 1px solid var(--bd2); vertical-align: middle; } .tbl tr.row-h { cursor: pointer; }
-.scroll { overflow: auto; -webkit-overflow-scrolling: touch; }
+.scroll { overflow: auto; }
 .fade-in { animation: fade .16s ease-out; } @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .sheet-in { animation: sheet .22s cubic-bezier(.2,.8,.2,1); } @keyframes sheet { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .done-t { color: var(--tx3); text-decoration: line-through; }
@@ -148,7 +148,16 @@ select.inp { appearance: none; padding-right: 24px; background-image: url("data:
 /* The frame is STRONG's "screen". The transform makes every fixed bar and sheet inside it stay inside it. */
 .strong-frame { position: relative; height: 100%; overflow: hidden; transform: translateZ(0); background: var(--bg); color: var(--s-ink); flex: none; width: 100%; }
 .strong[data-look=strong] .strong-frame { background: radial-gradient(130% 55% at 50% 0%, #16202f 0%, #0b0f17 52%) no-repeat; }
-.strong-scroll { height: 100%; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+.strong-scroll { height: 100%; overflow-y: auto; overscroll-behavior-y: contain; }
+/* A sheet or viewer opened from a screen must sit above the tab bar. iPhone Safari can treat the scrolling area as its own layer, which put the tab bar on top of the sheet and hid its Save button. */
+.strong-scroll:has(.fixed.inset-0) { position: relative; z-index: 60; }
+@media (pointer: coarse) {
+  /* iPhone zooms the whole page when a field's text is under 16px, and stays zoomed. */
+  .strong input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .strong select, .strong textarea { font-size: 16px !important; }
+  /* iPhone date and time fields ignore their width and spill past the edge. */
+  .strong input[type=date], .strong input[type=time], .strong input[type=datetime-local], input.inp[type=date], input.inp[type=time], input.inp[type=datetime-local] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 44px; text-align: left; }
+  .strong input::-webkit-date-and-time-value, input.inp::-webkit-date-and-time-value { text-align: left; }
+}
 .strong-desk .strong-frame.main { width: min(100%, 540px); border-right: 1px solid var(--bd); }
 .strong-desk .strong-side { flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--bg2); }
 .strong-desk .strong-side .strong-frame { border-right: 1px solid var(--bd); }
