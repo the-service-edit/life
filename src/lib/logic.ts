@@ -384,6 +384,7 @@ export function search(q: string, limit = 30) {
   const s = q.trim().toLowerCase(); if (s.length < 2) return [];
   const out: { c: Coll; r: Rec; score: number }[] = [];
   for (const c of SEARCHABLE) for (const r of list(c)) {
+    if (c === 'notes' && (r.kind === 'income-plan' || r.kind === 'wishlist-rule')) continue; // working records behind the Income plan and Budget pages, not notes to find
     const t = String(r.title || r.name || r.number || r.vendor || '').toLowerCase();
     const body = String(r.notes || r.body || r.nextAction || r.description || '').toLowerCase();
     const score = t.startsWith(s) ? 3 : t.includes(s) ? 2 : body.includes(s) || (r.tags || []).some((x: string) => x.toLowerCase().includes(s)) ? 1 : 0;

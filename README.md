@@ -35,6 +35,7 @@ npm run test:fitness   # Fitness end to end in Chrome, including a backup from t
 npm run test:sober     # the alcohol-free tracker end to end in Chrome
 npm run test:cycle     # the period tracker end to end in Chrome
 npm run test:budget    # the one-new-thing wish list end to end in Chrome
+npm run test:income    # the income plan end to end in Chrome
 npm run test:e2e       # 32 acceptance tests in Chrome (needs: pip install playwright, a local Chrome, and `npm run preview` running)
 npm run schema         # regenerate the migration and schema docs after editing src/lib/schema.ts
 ```
