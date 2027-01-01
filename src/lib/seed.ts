@@ -1,6 +1,7 @@
 // Demonstration data. Every record is flagged demo:true and removable in one click (Settings → Data).
 // Client names are real; figures, dates and results are NOT — anything numeric lives on "Sample Client (demo figures)".
-import { action, create, list, setSettings, settings } from './store';
+import { action, create, list, nowIso, quietly, raw, setSettings, settings, update } from './store';
+import { stableId } from '../strong/bridge.pure';
 import type { Coll, Rec } from './schema';
 import { addDays, addMonths, dow, monthStart, quarterEnd, quarterStart, today, weekStart, yearEnd, yearStart } from './dates';
 
@@ -12,7 +13,16 @@ export const WA_HOLIDAYS_2027: [string, string][] = [
 ];
 export function seedReference() {
   const have = new Set(list('events').filter((e) => e.kind === 'holiday').map((e) => e.date));
-  action('Added public holidays', () => { for (const [date, title] of WA_HOLIDAYS_2027) if (!have.has(date)) create('events', { title, kind: 'holiday', date, allDay: true, category: 'admin' }, { silent: true }); });
+  // the id comes from the date, so a second device adds the same record instead of a second copy
+  action('Added public holidays', () => { for (const [date, title] of WA_HOLIDAYS_2027) if (!have.has(date) && !raw().db.events.some((e) => e.id === stableId('holiday:' + date))) create('events', { id: stableId('holiday:' + date), title, kind: 'holiday', date, allDay: true, category: 'admin' }, { silent: true }); });
+}
+/** Earlier versions added the public holidays once per device, so they showed two or three times. Keeps one of each untouched copy (the same one on every device) and removes the rest. */
+export function dedupeHolidays(): number {
+  const groups = new Map<string, Rec[]>();
+  for (const e of list('events')) if (e.kind === 'holiday' && e.allDay && !e.notes && !e.clientId && !e.recur && WA_HOLIDAYS_2027.some(([d, t]) => d === e.date && t === e.title)) { const k = e.date + '|' + e.title; groups.set(k, [...(groups.get(k) || []), e]); }
+  const extra = [...groups.values()].flatMap((g) => (g.length > 1 ? [...g].sort((a, b) => a.id.localeCompare(b.id)).slice(1) : []));
+  if (extra.length) quietly(() => { for (const e of extra) update('events', e.id, { deletedAt: nowIso() }, { silent: true }); });
+  return extra.length;
 }
 
 export function seedDemo() {

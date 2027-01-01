@@ -160,6 +160,8 @@ export const tableOf = (c: Coll) => 'life_' + snake(c);
 // ── Settings (one synced document per user) ─────────────────────────────────
 export interface Category { id: string; label: string; hue: (typeof HUES)[number] }
 export interface Settings {
+  /** CRM follow-ups on Today, the Planner, the briefing and the sidebar count. Off until switched on in Settings or on the CRM page. */
+  crmOnToday?: boolean;
   name: string; tz: string; theme: 'light' | 'dark' | 'system';
   workHours: ({ start: number; end: number } | null)[]; // Monday-first; null = day off
   categories: Category[]; goalCats: string[];

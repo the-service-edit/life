@@ -37,19 +37,16 @@ function Full({ date, className, style }: { date: string; className?: string; st
 // ── Today card ──────────────────────────────────────────────────────────────
 export function SoberCard() {
   useDB(); const h = soberHabit(), photos = usePhotos(KIND), d = today();
-  const pick = usePick((f) => savePhoto(d, f));
   if (!h) return null;
-  const s = soberStats(h, d), has = photos.some((p) => p.date === d), last = photos[photos.length - 1];
+  const s = soberStats(h, d), has = photos.some((p) => p.date === d);
+  // No photo here: Today is the screen most likely to be seen by someone else. Photos stay on the Sober page.
   return (
     <div className="card p-3 flex items-center gap-3">
-      {pick.inputs}
-      <button className="w-14 h-[74px] rounded-lg overflow-hidden flex-none border border-bd bg-bg2 flex items-center justify-center p-0" onClick={() => (has ? nav('/sober') : pick.upload())} aria-label={has ? "Open today's photo" : "Add today's photo"}>
-        {has ? <img src={photoOn(KIND, d)!.thumb} alt="" className="w-full h-full object-cover" /> : <span className="flex flex-col items-center gap-1 muted text-[.72rem] leading-none"><Icon n="image" s={18} />Photo</span>}
-      </button>
+      <span className={`w-10 h-10 rounded-full flex items-center justify-center flex-none ${s.today === 'af' ? 'c-sage' : 'bg-bg2 muted'}`}><Icon n="drop" s={18} /></span>
       <button className="min-w-0 flex-1 text-left bg-transparent border-0 p-0" onClick={() => nav('/sober')}>
         <div className="cap">Alcohol-free</div>
         <div className="flex items-baseline gap-1.5"><span className="text-[1.7rem] font-semibold tracking-tight num leading-tight">{s.streak}</span><span className="muted">{s.streak === 1 ? 'day' : 'days'} in a row</span></div>
-        <div className="faint text-[.82rem] trunc">{s.today === 'af' ? (has ? 'Checked in, photo taken.' : last ? 'Checked in. No photo yet today.' : 'Checked in. Add your first photo.') : s.today === 'drank' ? 'Logged. Tomorrow is a new day one.' : 'Not checked in yet today.'}</div>
+        <div className="faint text-[.82rem] trunc">{s.today === 'af' ? (has ? 'Checked in, photo taken.' : 'Checked in. No photo yet today.') : s.today === 'drank' ? 'Logged. Tomorrow is a new day one.' : 'Not checked in yet today.'}</div>
       </button>
       {s.today === 'af' ? <span className="pill c-sage flex-none"><Icon n="check" s={12} />Done</span>
         : <button className="btn pri flex-none !h-10 max-md:!h-[44px]" onClick={() => setDay(h, d, 'af')}><Icon n="check" s={15} />Alcohol-free today</button>}

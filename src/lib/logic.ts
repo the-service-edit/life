@@ -34,6 +34,8 @@ export const pillFor = (c: Coll, r: Rec): { label: string; hue: string } | null 
 // ── unified calendar items ──────────────────────────────────────────────────
 export interface Item { key: string; c: Coll; id: string; title: string; date: string; start?: number; duration?: number; allDay?: boolean; hue: string; done?: boolean; kind: string; rec: Rec; tzNote?: string; multi?: 'start' | 'mid' | 'end' }
 export const isOpenStage = (s?: string) => !!s && !/^(won|lost|nurture)$/i.test(s);
+/** Whether CRM follow-ups may show outside the CRM page. */
+export const crmShown = () => settings().crmOnToday === true;
 
 export function itemsBetween(a: string, b: string, f: Record<string, boolean> = {}): Item[] {
   const out: Item[] = [], tz = getTz();
@@ -54,7 +56,7 @@ export function itemsBetween(a: string, b: string, f: Record<string, boolean> = 
   if (on('tasks')) for (const t of list('tasks')) if (inRange(t.date, a, b)) out.push({ key: 't:' + t.id, c: 'tasks', id: t.id, title: t.title, date: t.date, start: t.start ?? undefined, duration: t.duration || 30, allDay: t.start == null, hue: hueOf('tasks', t), done: t.status === 'done', kind: 'task', rec: t });
   if (on('workouts')) for (const w of list('workouts')) if (inRange(w.date, a, b)) out.push({ key: 'w:' + w.id, c: 'workouts', id: w.id, title: w.title, date: w.date, start: w.start ?? undefined, duration: w.duration || 45, allDay: w.start == null, hue: WORKOUT_HUE, done: w.status === 'done', kind: 'workout', rec: w });
   if (on('deliverables')) for (const d of list('deliverables')) if (inRange(d.date, a, b)) out.push({ key: 'd:' + d.id, c: 'deliverables', id: d.id, title: `${get('clients', d.clientId)?.name || 'Client'}: ${d.title}`, date: d.date, allDay: true, hue: hueOf('deliverables', d), done: d.status === 'live', kind: 'deliverable', rec: d });
-  if (on('followups')) for (const p of list('prospects')) if (inRange(p.nextFollowUp, a, b) && isOpenStage(p.stage) && !p.onHold) out.push({ key: 'p:' + p.id, c: 'prospects', id: p.id, title: `Follow up: ${p.name}`, date: p.nextFollowUp, allDay: true, hue: 'yel', kind: 'followup', rec: p });
+  if (on('followups') && crmShown()) for (const p of list('prospects')) if (inRange(p.nextFollowUp, a, b) && isOpenStage(p.stage) && !p.onHold) out.push({ key: 'p:' + p.id, c: 'prospects', id: p.id, title: `Follow up: ${p.name}`, date: p.nextFollowUp, allDay: true, hue: 'yel', kind: 'followup', rec: p });
   if (on('finance')) for (const i of list('invoices')) if (inRange(i.due, a, b) && i.status === 'sent') out.push({ key: 'i:' + i.id, c: 'invoices', id: i.id, title: `Invoice due: ${get('clients', i.clientId)?.name || i.number || ''}`, date: i.due, allDay: true, hue: 'grey', kind: 'financial', rec: i });
   if (on('goals')) for (const g of list('goals')) if (inRange(g.targetDate, a, b) && g.level !== 'week' && g.status !== 'dropped') out.push({ key: 'g:' + g.id, c: 'goals', id: g.id, title: g.title, date: g.targetDate, allDay: true, hue: 'peach', kind: 'goal', rec: g });
   return out.sort((x, y) => x.date.localeCompare(y.date) || (x.start ?? -1) - (y.start ?? -1));
@@ -78,7 +80,7 @@ export function todayView(d = today()): TodayView {
   }
   const ord = (x: Rec, y: Rec) => (x.start ?? 9999) - (y.start ?? 9999) || (x.due || '9').localeCompare(y.due || '9');
   [v.top, v.must, v.should, v.could].forEach((l) => l.sort(ord));
-  v.followUps = list('prospects').filter((p) => p.nextFollowUp && p.nextFollowUp <= d && isOpenStage(p.stage) && !p.onHold).sort((x, y) => x.nextFollowUp.localeCompare(y.nextFollowUp));
+  v.followUps = !crmShown() ? [] : list('prospects').filter((p) => p.nextFollowUp && p.nextFollowUp <= d && isOpenStage(p.stage) && !p.onHold).sort((x, y) => x.nextFollowUp.localeCompare(y.nextFollowUp));
   v.deliverables = list('deliverables').filter((x) => x.date && x.date <= d && x.status !== 'live').sort((x, y) => x.date.localeCompare(y.date));
   v.count = v.top.length + v.must.length + v.should.length + v.could.length + v.followUps.length + v.deliverables.length;
   return v;
@@ -346,7 +348,7 @@ export function briefing(d = today()): string[] {
   const over = finance(d, d).overdue;
   if (over.length) out.push(`${over.length} invoice${over.length === 1 ? ' is' : 's are'} past due.`);
   const ng = neglectedGoals(d);
-  if (ng.length) out.push(`No recent or upcoming work is linked to: ${ng.slice(0, 2).map((g) => g.title).join('; ')}.`);
+  if (ng.length) out.push(`No recent or upcoming work is linked to: ${ng.slice(0, 2).map((g) => g.title || 'a goal with no name').join('; ')}.`);
   const wt = weekTraining(d), left = 6 - dow(d);
   if (wt.planned && wt.done < wt.planned) out.push(`Training: ${wt.done} of ${wt.planned} sessions done this week, ${left} day${left === 1 ? '' : 's'} left.`);
   return out;

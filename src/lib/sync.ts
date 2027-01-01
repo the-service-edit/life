@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { SCHEMA, SYNCED, fieldsOf, snake, tableOf, type Coll, type Rec } from './schema';
 import { applyRemote, getUI, list, nowIso, persistNow, raw, setExternal, setProspectWriter, setSettings, setUI, toast } from './store';
 import { setTz } from './dates';
+import { dedupeHolidays } from './seed';
 
 const env = (import.meta as any).env || {};
 const stored = (() => { try { return JSON.parse(localStorage.getItem('life2027.sb') || 'null'); } catch { return null; } })();
@@ -116,6 +117,7 @@ export async function syncNow(): Promise<void> {
     const since = S.cursor ? new Date(new Date(S.cursor).getTime() - 10000).toISOString() : null;
     const { data, error } = await sb.rpc('life_pull', { since }); if (error) throw error;
     for (const c of SYNCED) applyRemote(c, ((data.tables?.[c] as any[]) || []).map(fromRow));
+    dedupeHolidays(); // copies made by older versions on each device; the removals go up on the next sync
     if (data.settings?.data && !S.settingsDirty && (data.settings.data.updatedAt || '') > (S.settings.updatedAt || '')) { S.settings = { ...S.settings, ...data.settings.data }; setTz(S.settings.tz); setSettings({}); S.settingsDirty = false; }
     S.cursor = iso(data.now); backoff = 0; await persistNow();
     set({ status: 'synced', last: nowIso(), pending: Object.keys(S.dirty).length });

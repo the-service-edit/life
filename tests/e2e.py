@@ -1,7 +1,7 @@
 """Acceptance tests for LIFE / 2027. Drives the built app in Chrome through the real UI (local mode).
 Run:  npm run build && npm run preview &   then   python3 tests/e2e.py
 Writes docs/TEST-RESULTS.md. A test only counts as passed if its assertions ran and held."""
-import json, re, sys, time, traceback, datetime
+import base64, json, re, sys, time, traceback, datetime
 from playwright.sync_api import sync_playwright
 
 BASE = 'http://127.0.0.1:4173/'
@@ -23,6 +23,7 @@ def boot(ctx, demo=True):
     pg.on('pageerror', lambda e: pg.errors.append(str(e)[:200]))
     pg.goto(BASE); pg.wait_for_timeout(700)
     pg.get_by_text('Look around with demonstration data' if demo else 'Start empty on this device').click(); pg.wait_for_timeout(500)
+    if demo: pg.evaluate("window.__life.setSettings({ crmOnToday: true })"); pg.wait_for_timeout(150)   # the demo run exercises follow-ups on Today; a real account starts with them off (see x13)
     return pg
 def title_into_inspector(pg, text):
     box = pg.locator('.title-wrap input').first; box.fill(text); box.blur(); pg.wait_for_timeout(150)
@@ -376,13 +377,38 @@ def x12(pg):
     pg.get_by_role('button', name='Next year').click(); pg.wait_for_timeout(150); assert pg.get_by_label('In: Morning writing').count() == 0; pg.get_by_role('button', name='Previous year').click()
     return 'lines added one at a time and by pasting a list; edited, reordered, moved across, removed and restored; kept out of Notes; survive a reload; each year has its own lists'
 
+@test('Also tested', 'CRM follow-ups stay on the CRM page until switched on; no photo on Today; holidays not duplicated')
+def x13(br):
+    ctx = br.new_context(viewport={'width': 1440, 'height': 900}, timezone_id='Australia/Perth', locale='en-AU'); pg = boot(ctx, demo=False)
+    L(pg, "(L.create('prospects', { name: 'Hidden Winery', stage: 'Outreach sent', nextFollowUp: L.addDays(L.today(), -3), nextAction: 'Call back' }), 1)"); pg.wait_for_timeout(200)
+    off = L(pg, "({ today: L.todayView().followUps.length, count: L.todayView().count, planner: L.itemsBetween(L.addDays(L.today(), -7), L.today()).filter(i => i.kind === 'followup').length, brief: L.briefing().filter(x => /CRM/.test(x)).length })")
+    go(pg, '/today', 400); assert off == {'today': 0, 'count': 0, 'planner': 0, 'brief': 0} and pg.get_by_text('Hidden Winery').count() == 0 and pg.get_by_text('Follow-ups due').count() == 0, f'shown while off: {off}'
+    assert pg.locator('nav a, aside a, aside button').filter(has_text='CRM').first.inner_text().strip() == 'CRM', 'sidebar still shows a CRM count'
+    go(pg, '/crm/followups', 400); assert pg.locator('[data-crm=hidden-note]').count() == 1 and pg.get_by_text('Hidden Winery').count() >= 1, 'CRM page should still list it, with the note'
+    pg.get_by_role('button', name='Show them on Today').click(); pg.wait_for_timeout(250); go(pg, '/today', 400)
+    assert pg.get_by_text('Hidden Winery').count() >= 1 and L(pg, 'L.todayView().followUps.length') == 1 and L(pg, "L.itemsBetween(L.addDays(L.today(), -7), L.today()).filter(i => i.kind === 'followup').length") == 1, 'did not appear once switched on'
+    go(pg, '/settings?tab=general', 400); pg.get_by_label('Show CRM follow-ups on Today').uncheck(); pg.wait_for_timeout(200); go(pg, '/today', 300); assert pg.get_by_text('Hidden Winery').count() == 0, 'Settings switch did not hide them again'
+    # Today's alcohol-free card carries no photo
+    go(pg, '/sober', 300); pg.get_by_role('button', name='Start', exact=True).click(); pg.wait_for_timeout(300)
+    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='); open('/tmp/x13.png', 'wb').write(png)
+    pg.locator('input[aria-label="Upload a photo"]').first.set_input_files('/tmp/x13.png'); pg.wait_for_timeout(1500); n = L(pg, "L.listPhotos('sober').length")
+    go(pg, '/today', 400); card = pg.locator('.card', has=pg.get_by_text('Alcohol-free', exact=True)); assert n == 1 and card.count() == 1 and card.locator('img').count() == 0 and pg.locator('main img, .card img').count() == 0, f'photo on Today (photos saved: {n})'
+    # public holidays: three copies (as three devices used to make) collapse to one, the same one everywhere
+    before = L(pg, "L.list('events').filter(e => e.kind === 'holiday').length")
+    L(pg, "(['a', 'b'].forEach(() => L.create('events', { title: \"New Year's Day\", kind: 'holiday', date: '2027-01-01', allDay: true, category: 'admin' }, { silent: true })), 1)")
+    mid = L(pg, "L.list('events').filter(e => e.date === '2027-01-01' && e.kind === 'holiday').length"); pg.wait_for_timeout(900); pg.reload(); pg.wait_for_timeout(900)
+    after = L(pg, "L.list('events').filter(e => e.date === '2027-01-01' && e.kind === 'holiday').length"); total = L(pg, "L.list('events').filter(e => e.kind === 'holiday').length")
+    assert before == 14 and mid == 3 and after == 1 and total == 14, f'holidays before {before}, with copies {mid}, after reopening {after}, total {total}'
+    assert not pg.errors, pg.errors; ctx.close()
+    return 'with the switch off a due follow-up is absent from Today, the Planner, the briefing and the sidebar count but still on the CRM page; one click or the Settings switch shows it; the Today card has no image after a photo is saved; 3 copies of a holiday became 1 on reopening'
+
 def main():
     with sync_playwright() as p:
         br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         ctx = br.new_context(viewport={'width': 1920, 'height': 1080}, timezone_id='Australia/Perth', locale='en-AU', accept_downloads=True); pg = boot(ctx)
         for f in [t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18]: f(pg)
         t19(br); t20(pg)
-        x1(br); x2(pg); x3(pg); x4(pg); x5(pg); x6(pg); x7(br); x8(br); x9(pg); x10(pg); x11(pg); x12(pg)
+        x1(br); x2(pg); x3(pg); x4(pg); x5(pg); x6(pg); x7(br); x8(br); x9(pg); x10(pg); x11(pg); x12(pg); x13(br)
         errs = sorted(set(pg.errors)); br.close()
     ok = sum(1 for r in results if r[2] == 'PASS'); now = datetime.datetime.now().strftime('%d %b %Y %H:%M')
     md = [f'# Functional test results\n', f'Run {now} (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **{ok} of {len(results)} passed.**\n',

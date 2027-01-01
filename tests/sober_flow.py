@@ -112,7 +112,7 @@ def main():
             pg.reload(); pg.wait_for_timeout(1200); go(pg, '/sober', 900)
             loaded = pg.evaluate("Promise.all([...document.querySelectorAll('img[alt^=\"Photo from\"]')].map(i => i.decode().then(() => i.naturalWidth).catch(() => 0)))")
             ok('B9. photos and check-ins survive a reload', len(L(pg, "L.listPhotos('sober')")) == 3 and L(pg, "L.soberStats(L.soberHabit()).streak") == 8 and all(w > 300 for w in loaded), f'full images decode at {loaded}')
-            go(pg, '/today'); card = pg.locator('.card', has_text='in a row').first; ok('B10. Today shows today\'s photo and an 8-day run', card.locator('img').count() == 1 and '8' in card.inner_text())
+            go(pg, '/today'); card = pg.locator('.card', has_text='in a row').first; ok('B10. Today shows the 8-day run and no photo (photos stay on the Sober page)', card.locator('img').count() == 0 and pg.locator('.card img').count() == 0 and '8' in card.inner_text() and 'photo taken' in card.inner_text())
 
             # ── C. a drink day, notes, removing a photo ───────────────────────
             go(pg, '/sober'); pg.get_by_role('button', name='I drank today').click(); pg.wait_for_timeout(250); confirm(pg, 'Log it')

@@ -4,9 +4,11 @@ import './index.css';
 import App from './App';
 import { loadStore } from './lib/store';
 import { initSync } from './lib/sync';
+import { dedupeHolidays } from './lib/seed';
 
 async function boot() {
   await loadStore();
+  dedupeHolidays();
   createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
   initSync();
   // Offline app shell. Skipped where service workers are unavailable (some embedded previews).

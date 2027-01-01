@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { action, create, get, list, nav, openRec, setApp, settings, setUI, toast, toastUndo, update, useApp, useDB, useUI } from '../lib/store';
+import { action, create, get, list, nav, openRec, setApp, settings, setSettings, setUI, toast, toastUndo, update, useApp, useDB, useUI } from '../lib/store';
 import { addDays, fmtAgo, fmtDate, isoDay, monthStart, addMonths, monthEnd, today, weekStart, MON } from '../lib/dates';
 import type { Rec } from '../lib/schema';
-import { convertProspect, isOpenStage, money, num, scoreProspect, sum, by, measured, type ConvertOpts } from '../lib/logic';
+import { convertProspect, crmShown, isOpenStage, money, num, scoreProspect, sum, by, measured, type ConvertOpts } from '../lib/logic';
 import { PROSPECT_TEMPLATE, download, pickFile, readProspects } from '../lib/io';
 import { CRM_APP_URL, crmLive, loadCRM, prospectIds, syncState, useSync } from '../lib/sync';
 import { Bars, Check, Empty, Funnel, Icon, Menu, MenuItem, Modal, Pill, Seg, Stat, useMobile } from '../ui/kit';
@@ -111,6 +111,7 @@ export default function CRM() {
 
   return (
     <Page pad={false} scroll={false} title="CRM" sub={sync.crm === 'live' ? <span className="inline-flex items-center gap-2 flex-wrap"><Pill hue="sage"><Icon n="cloud" s={12} />Live from the TSE CRM</Pill>{all.length} opportunities. Stage moves and follow-up dates save back to it.<button className="btn ghost sm" onClick={() => loadCRM().then(() => toast('CRM refreshed'))}><Icon n="refresh" s={13} />Refresh</button></span> : sync.crm === 'noaccess' ? 'Signed in, but this login is not the TSE CRM owner, so prospects are stored on this device only.' : 'Prospects on this device. Sign in as the TSE CRM owner to work from the live pipeline.'}
+      toolbar={!crmShown() ? <div className="flex items-center gap-2 flex-wrap px-3 py-1.5 rounded-lg bg-bg2 muted text-[.9rem] w-full" data-crm="hidden-note"><Icon n="info" s={14} /><span className="flex-1 min-w-[16ch]">Follow-ups are kept on this page only. They are not on Today, the Planner or the sidebar count.</span><button className="btn sm" onClick={() => { setSettings({ crmOnToday: true }); toast('Follow-ups now show on Today and the Planner'); }}>Show them on Today</button></div> : undefined}
       actions={<>
         {sync.crm === 'live' && <Seg value={ui.crmPipe} onChange={(v) => setUI({ crmPipe: v })} opts={[['email', 'Email'], ['web', 'Web']]} label="Pipeline" />}
         <div className="relative"><Icon n="search" s={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 faint" /><input className="inp !pl-8 !w-48 max-md:!w-36" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search prospects" /></div>
