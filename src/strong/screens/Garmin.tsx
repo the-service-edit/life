@@ -139,7 +139,7 @@ export function Garmin({ onNav }: { onNav: (r: string) => void }) {
           Export from Garmin Connect (activity page → ⚙ → Export to TCX / Original FIT, or the activities list → CSV) and drop the files here.
           Sleep, steps, stress and Body Battery import from wellness CSV/JSON exports.
         </p>
-        <input ref={fileRef} type="file" multiple accept=".fit,.tcx,.gpx,.csv,.json" className="hidden"
+        <input ref={fileRef} type="file" multiple aria-label="Garmin files to import" className="hidden"
           onChange={(e) => onFiles(e.target.files)} />
         <div
           onDragOver={(e) => e.preventDefault()}

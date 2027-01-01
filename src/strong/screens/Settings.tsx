@@ -73,7 +73,7 @@ export function SettingsScreen({ settings, onChange }: { settings: Settings; onC
       showToast('Backup restored', 'ok');
       setTimeout(() => location.reload(), 600);
     } catch (e: any) {
-      showToast(e.message || 'Import failed');
+      showToast(/not a database|Not a STRONG/i.test(e?.message || '') ? 'That file is not a STRONG backup. Choose the file named ironlog-backup… and nothing here will change until it imports.' : e.message || 'Import failed');
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -108,7 +108,8 @@ export function SettingsScreen({ settings, onChange }: { settings: Settings; onC
           <Button small kind="ghost" disabled={busy} onClick={exportBackup}>Export backup</Button>
           <Button small kind="ghost" disabled={busy} onClick={() => fileRef.current?.click()}>Import backup</Button>
         </div>
-        <input ref={fileRef} type="file" accept=".ironlog,.db,application/octet-stream" className="hidden" onChange={(e) => importBackup(e.target.files)} />
+        {/* LIFE: no "accept" filter. iPhone greys out file types it does not know (.ironlog), so any file can be picked and the import checks the contents. */}
+        <input ref={fileRef} type="file" aria-label="Backup file to import" className="hidden" onChange={(e) => importBackup(e.target.files)} />
       </Card>
 
       <CloudBackupCard />

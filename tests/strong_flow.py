@@ -77,7 +77,13 @@ def main():
             pg.goto(LIFE); pg.wait_for_timeout(700); pg.get_by_text('Start empty on this device').click(); pg.wait_for_timeout(400)
             go(pg, '/fitness/settings', 2500)
             ok('A2. Fitness opens empty in LIFE', pg.get_by_role('button', name='Import backup').count() == 1 and L(pg, "L.list('workouts').length") == 0)
-            pg.locator('input[type=file][accept*=".ironlog"]').set_input_files(BK); pg.wait_for_timeout(3500)   # confirm dialog auto-accepted; page reloads
+            picker = pg.locator('input[aria-label="Backup file to import"]')
+            ok('A2b. the backup picker does not filter by file type (iPhone greys out types it does not know)', picker.get_attribute('accept') is None)
+            open('/tmp/not-a-backup.ironlog', 'w').write('this is not a backup'); picker.set_input_files('/tmp/not-a-backup.ironlog'); pg.wait_for_timeout(1500)
+            msg = pg.locator('.strong-frame.main').inner_text()
+            ok('A2c. a wrong file is refused with a message and nothing is changed', pg.get_by_role('button', name='Import backup').count() == 1 and L(pg, "L.list('workouts').length") == 0 and ('not a' in msg.lower() or 'backup' in msg.lower()), [l for l in msg.split('\n') if 'not a' in l.lower()][:1].__str__())
+            pg.wait_for_timeout(4200)
+            picker.set_input_files(BK); pg.wait_for_timeout(3500)   # confirm dialog auto-accepted; page reloads
             go(pg, '/fitness/history', 1500)
             life_hist = pg.locator('text=/sets ·/').count()
             ok('A3. the backup imports and history matches the original app', life_hist == orig_hist and life_hist >= 9, f'{life_hist} workouts')
@@ -131,7 +137,7 @@ def main():
             ctxA, a = new_page(br, mobile=True); ctxA.route('**/rxwjactnfsrakpagbiit.supabase.co/**', serve)
             a.goto(LIFE); a.wait_for_timeout(700); a.get_by_text('Start empty on this device').click(); a.wait_for_timeout(400)
             go(a, '/fitness/settings', 2500)
-            a.locator('input[type=file][accept*=".ironlog"]').set_input_files(BK); a.wait_for_timeout(3500)
+            a.locator('input[aria-label="Backup file to import"]').set_input_files(BK); a.wait_for_timeout(3500)
             ok('C1. signed out: nothing leaves the device', SRV['row'] is None)
             sign_in(a); go(a, '/fitness', 2500); a.wait_for_timeout(4500)
             r = SRV['row']

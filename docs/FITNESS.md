@@ -54,13 +54,13 @@ Both have row-level security limited to `user_id = auth.uid()` and no access for
 | STRONG's own engine tests, run against the copy | `npm run test:strong` | 223 checks: logging, PRs, volume, reports, Garmin import, nutrition, backup round-trip, schema upgrade |
 | Sync rules | `npm run test:strong` | 37 checks against the real engine with a stand-in server: push, pull, quiet housekeeping, conflict, both resolutions, upload race, offline, signed out, photos |
 | Database | `npm run test:sql` | 13 checks on the two tables: ownership, version check, other-user and public-key isolation, rollback |
-| Browser, end to end | `npm run test:fitness` | 25 checks: a backup exported by the original STRONG build imports with identical history; a workout is logged and reaches the calendar; two browser "devices" stay the same through the real sync code |
+| Browser, end to end | `npm run test:fitness` | 27 checks: a backup exported by the original STRONG build imports with identical history; a workout is logged and reaches the calendar; two browser "devices" stay the same through the real sync code |
 
 The browser sync test uses a stand-in for the server. Sync with a real login on two real devices has not been run by anyone but you.
 
 ## Updating from STRONG
 
-Copy `app/src/{api.ts,util.ts,db,lib,components,screens}` from the STRONG repo over `src/strong/`, then re-apply the four small LIFE edits (search for `LIFE:` in `db/sqlite.ts` and `screens/Photos.tsx`, the `#/fitness` path in `screens/Settings.tsx`, and the wider `cx` type in `util.ts`). `StrongApp.tsx`, `Growth.tsx`, `cloud.ts`, `bridge.ts` and `bridge.pure.ts` are LIFE's and are not overwritten. Run `npm run test:strong`.
+Copy `app/src/{api.ts,util.ts,db,lib,components,screens}` from the STRONG repo over `src/strong/`, then re-apply the small LIFE edits (search for `LIFE:` in `db/sqlite.ts`, `screens/Photos.tsx` and `screens/Settings.tsx`; the `#/fitness` path and the friendlier wrong-file message in `screens/Settings.tsx`; no `accept` filter on the backup and Garmin file pickers, because iPhone greys out file types it does not recognise; and the wider `cx` type in `util.ts`). `StrongApp.tsx`, `Growth.tsx`, `cloud.ts`, `bridge.ts` and `bridge.pure.ts` are LIFE's and are not overwritten. Run `npm run test:strong`.
 
 ## Limits
 
