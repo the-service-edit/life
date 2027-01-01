@@ -26,6 +26,7 @@ import { Spinner, Card, Button, Seg, Sheet, Field, TextInput } from './component
 import { showToast, ToastHost } from './components/Toast';
 import { check, getStash, photoStore, prepare, quiet, resolve, setRemote, start, supabaseRemote, useCloud } from './cloud';
 import { mirrorToLife } from './bridge';
+import { Growth } from './Growth';
 import { client, useSync } from '../lib/sync';
 import { nav as lifeNav, useApp } from '../lib/store';
 import { useMobile } from '../ui/kit';
@@ -53,15 +54,16 @@ const TABS = [
   { key: 'food', label: 'Food', icon: '🍽' },
   { key: 'routines', label: 'Routines', icon: '▦' },
   { key: 'progress', label: 'Progress', icon: '↗' },
+  { key: 'growth', label: 'Growth', icon: '📈' }, // LIFE's addition: a graph per exercise
   { key: 'more', label: 'More', icon: '•••' },
 ];
 const MORE = ['history', 'library', 'garmin', 'reports', 'settings', 'runs', 'swims', 'photos', 'tripink', 'activity'];
 const TITLES: Record<string, string> = {
-  '': 'STRONG', food: 'Nutrition', history: 'History', routines: 'Routines', progress: 'Progress',
+  '': 'STRONG', food: 'Nutrition', history: 'History', routines: 'Routines', progress: 'Progress', growth: 'Growth',
   library: 'Exercises', reports: 'Reports', garmin: 'Garmin', runs: 'Runs', swims: 'Swims',
   activity: 'Activity', photos: 'Progress photos', tripink: 'Triathlon Pink', settings: 'Settings', more: 'More',
 };
-const SIDE: { key: string; title: string }[] = [{ key: 'history', title: 'History' }, { key: 'progress', title: 'Progress' }, { key: 'reports', title: 'Reports' }];
+const SIDE: { key: string; title: string }[] = [{ key: 'growth', title: 'Growth' }, { key: 'history', title: 'History' }, { key: 'progress', title: 'Progress' }, { key: 'reports', title: 'Reports' }];
 
 function useWidth(): [(el: HTMLDivElement | null) => void, number] {
   const [el, setEl] = useState<HTMLDivElement | null>(null), [w, setW] = useState(0);
@@ -144,7 +146,7 @@ export default function StrongApp() {
   }
   const resumeDuplicate = () => { api.workouts.active().then((w) => { if (w) { setActiveId(w.id); setShowWorkout(true); } }); };
   const title = TITLES[base] ?? 'STRONG';
-  const panes = mob ? 0 : Math.max(0, Math.min(SIDE.length, Math.floor((width - 540) / 430)));
+  const panes = mob ? 0 : Math.max(0, Math.min(3, Math.floor((width - 540) / 430))); // side panes skip whatever the main column is showing
   const dot = cloud.status === 'conflict' || cloud.status === 'error' ? 'bg-bad' : cloud.status === 'off' ? 'bg-dim' : cloud.dirty || cloud.status === 'working' ? 'bg-protein' : 'bg-good';
   const dotLabel = cloud.status === 'off' ? 'Only on this device' : cloud.status === 'conflict' ? 'Needs your choice' : cloud.status === 'error' ? 'Sync problem' : cloud.dirty || cloud.status === 'working' ? 'Saving to your other devices' : 'Same on all your devices';
 
@@ -177,6 +179,7 @@ export default function StrongApp() {
               {base === 'library' && !seg[1] && <Library muscles={muscles} equipment={equipment} onNav={nav} />}
               {base === 'library' && seg[1] && <ExerciseDetail id={Number(seg[1])} onNav={nav} muscles={muscles} equipment={equipment} />}
               {base === 'progress' && <Progress onNav={nav} />}
+              {base === 'growth' && <Growth onNav={nav} />}
               {base === 'reports' && <Reports onNav={nav} />}
               {base === 'garmin' && <Garmin onNav={nav} />}
               {base === 'activity' && seg[1] && <ActivityDetail id={Number(seg[1])} onNav={nav} />}
@@ -223,12 +226,13 @@ export default function StrongApp() {
       {/* wide screens: more of STRONG at once */}
       {panes > 0 && (
         <div className="strong-side">
-          {SIDE.slice(0, panes).map((p) => (
+          {SIDE.filter((p) => p.key !== base).slice(0, panes).map((p) => (
             <div key={p.key} className="strong-frame">
               <div className="strong-scroll">
                 <div className="max-w-xl mx-auto pb-10">
                   <div className="sticky top-0 z-20 bg-bg/85 backdrop-blur border-b border-edge/60 px-4 pt-[14px] pb-3"><h2 className="text-[17px] font-bold tracking-tight">{p.title}</h2></div>
                   <div key={rev + ':' + base}>
+                    {p.key === 'growth' && <Growth onNav={nav} />}
                     {p.key === 'history' && <History onNav={nav} onDuplicated={resumeDuplicate} />}
                     {p.key === 'progress' && <Progress onNav={nav} />}
                     {p.key === 'reports' && <Reports onNav={nav} />}

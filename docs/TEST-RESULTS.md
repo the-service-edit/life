@@ -1,6 +1,6 @@
 # Functional test results
 
-Run 01 Jan 2027 07:49 (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **31 of 31 passed.**
+Run 01 Jan 2027 08:00 (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **31 of 31 passed.**
 
 These are automated browser tests in viewport emulation. They are not real-device tests: nothing here was run on a physical Mac or iPhone. See the README for what still needs your hands.
 
@@ -39,7 +39,7 @@ These are automated browser tests in viewport emulation. They are not real-devic
 | Timezone handling (interstate clients, daylight saving) | Pass | noon Adelaide = 9:30 am Perth in January and 10:30 am in July; 1 am Sydney in summer lands on the previous day in Perth |
 | Recurring events; month and year transitions | Pass | 31 Jan → 28 Feb (29 Feb in 2028); weekdays skip the weekend across New Year; a fortnightly series expands to 26 dates across 2027; Monday-start weeks |
 | Long task names | Pass | 360-character title truncates cleanly on Today, Tasks and both planner views |
-| Large dataset (3,000 tasks, 400 prospects) | Pass | route render times in ms: /today 510, /tasks/all 1150, /planner/month 117, /crm/board 235, /crm/table 238, /planner/year 144 |
+| Large dataset (3,000 tasks, 400 prospects) | Pass | route render times in ms: /today 535, /tasks/all 1250, /planner/month 135, /crm/board 265, /crm/table 283, /planner/year 170 |
 | Failed API request (wrong sign-in) | Pass | real request to the auth server was refused; the app said "That email and password do not match." and stayed usable |
 | Unavailable integrations / offline | Pass | with the network cut, the installed shell reloaded from the service worker and a new task survived a second reload |
 | Accessibility basics | Pass | every visible control on 8 screens has an accessible name; text and pill colour pairs measure text 15.7:1, muted 5.4:1, mutedOnSide 4.9:1, lav 6.7:1, yel 5.4:1, sage 5.7:1, pink 5.4:1, blue 5.9:1 |

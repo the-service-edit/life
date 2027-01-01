@@ -4,7 +4,7 @@ The Fitness section is not a re-creation of the STRONG (Ironlog) workout app. It
 
 ## What is the same
 
-Home, Food, Routines, Progress and More tabs; workout logging with previous sets, one-side weights with bar or machine weight, rest timer and personal bests; History, Exercise library, Progress photos, Runs, Swims, Reports, Garmin import, Triathlon Pink and Settings. The `.ironlog` backup format is unchanged, so a backup moves freely between the standalone app and LIFE.
+Home, Food, Routines, Progress and More tabs (LIFE adds a Growth tab, below); workout logging with previous sets, one-side weights with bar or machine weight, rest timer and personal bests; History, Exercise library, Progress photos, Runs, Swims, Reports, Garmin import, Triathlon Pink and Settings. The `.ironlog` backup format is unchanged, so a backup moves freely between the standalone app and LIFE.
 
 ## What LIFE adds
 
@@ -12,7 +12,8 @@ Home, Food, Routines, Progress and More tabs; workout logging with previous sets
 |---|---|
 | **Sync between devices** | The whole STRONG database is copied (gzipped) to one owner-only row and pulled by your other signed-in devices. Progress photos travel as one row each and download when first shown. |
 | **Calendar link** | Finished workouts and Garmin activities appear as done sessions on Today, the Planner, Goals and Reviews. Routines with a weekday appear as planned sessions for the next two weeks and turn done when logged. One direction only: STRONG is the source. |
-| **Wide screens** | Beside the app column, History, Progress and Reports show at the same time when there is room (one, two or three panes). |
+| **Growth tab** | A sixth tab with one graph per exercise: heaviest set, estimated 1RM or volume per session, over 3 months, a year or all time, with started / best / now and the change. Search and sort; tap an exercise for its full history. Exercises without weights graph most reps or longest hold. |
+| **Wide screens** | Beside the app column, Growth, History and Progress show at the same time when there is room (one, two or three panes; a pane is skipped while the main column shows the same screen). |
 | **Phone** | Fitness opens full screen with STRONG's own header and tab bar, plus a button back to LIFE. |
 | **Weigh-in** | Starting a workout asks for your bodyweight first, once a day, showing the last reading. It is saved to STRONG's own bodyweight log (Progress → Bodyweight). Skippable; switch it off in Fitness → More → Settings. |
 | **Colours** | LIFE's palette by default. Fitness → More → Settings → Colours switches to STRONG's original navy. |
@@ -53,13 +54,13 @@ Both have row-level security limited to `user_id = auth.uid()` and no access for
 | STRONG's own engine tests, run against the copy | `npm run test:strong` | 223 checks: logging, PRs, volume, reports, Garmin import, nutrition, backup round-trip, schema upgrade |
 | Sync rules | `npm run test:strong` | 37 checks against the real engine with a stand-in server: push, pull, quiet housekeeping, conflict, both resolutions, upload race, offline, signed out, photos |
 | Database | `npm run test:sql` | 13 checks on the two tables: ownership, version check, other-user and public-key isolation, rollback |
-| Browser, end to end | `npm run test:fitness` | 21 checks: a backup exported by the original STRONG build imports with identical history; a workout is logged and reaches the calendar; two browser "devices" stay the same through the real sync code |
+| Browser, end to end | `npm run test:fitness` | 25 checks: a backup exported by the original STRONG build imports with identical history; a workout is logged and reaches the calendar; two browser "devices" stay the same through the real sync code |
 
 The browser sync test uses a stand-in for the server. Sync with a real login on two real devices has not been run by anyone but you.
 
 ## Updating from STRONG
 
-Copy `app/src/{api.ts,util.ts,db,lib,components,screens}` from the STRONG repo over `src/strong/`, then re-apply the four small LIFE edits (search for `LIFE:` in `db/sqlite.ts` and `screens/Photos.tsx`, the `#/fitness` path in `screens/Settings.tsx`, and the wider `cx` type in `util.ts`). `StrongApp.tsx`, `cloud.ts`, `bridge.ts` and `bridge.pure.ts` are LIFE's and are not overwritten. Run `npm run test:strong`.
+Copy `app/src/{api.ts,util.ts,db,lib,components,screens}` from the STRONG repo over `src/strong/`, then re-apply the four small LIFE edits (search for `LIFE:` in `db/sqlite.ts` and `screens/Photos.tsx`, the `#/fitness` path in `screens/Settings.tsx`, and the wider `cx` type in `util.ts`). `StrongApp.tsx`, `Growth.tsx`, `cloud.ts`, `bridge.ts` and `bridge.pure.ts` are LIFE's and are not overwritten. Run `npm run test:strong`.
 
 ## Limits
 
