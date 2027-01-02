@@ -2,7 +2,7 @@
 # GitHub is a stand-in: the sync file is served by this test, so no real repo or token is used.
 import json, sys, time, datetime, os
 from playwright.sync_api import sync_playwright
-LIFE = 'http://127.0.0.1:4173/'; SHOTS = os.environ.get('SHOTS', '/tmp/garmin-fresh'); os.makedirs(SHOTS, exist_ok=True)
+LIFE = os.environ.get('LIFE_URL', 'http://127.0.0.1:4173/'); SHOTS = os.environ.get('SHOTS', '/tmp/garmin-fresh'); os.makedirs(SHOTS, exist_ok=True)
 results = []
 def ok(name, cond, detail=''):
     results.append((name, bool(cond), detail)); print(('PASS  ' if cond else 'FAIL  ') + name + (('  ' + str(detail)) if detail else ''))
@@ -22,7 +22,7 @@ def text(pg): return ' '.join(fresh(pg).first.inner_text().split()) if fresh(pg)
 
 def main():
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'], **({'proxy': {'server': os.environ['HTTPS_PROXY']}} if LIFE.startswith('https') and os.environ.get('HTTPS_PROXY') else {}))
         ctx = br.new_context(viewport={'width': 440, 'height': 956}, has_touch=True, is_mobile=True, timezone_id='Australia/Perth', locale='en-AU', service_workers='block')
         ctx.route('https://api.github.com/**', github)
         pg = ctx.new_page(); errors = []
