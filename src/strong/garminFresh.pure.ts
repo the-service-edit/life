@@ -1,16 +1,20 @@
-// LIFE: how fresh the Garmin sync file is. Pure, so the rules can be tested without a browser.
+// LIFE: is the Garmin sync still alive? Pure, so the rules can be tested without a browser.
 //
-// Two different times matter and they are easy to confuse:
-//   changedAt  when the sync file last gained anything new (its generated_at; the job rewrites the file only on a change)
+// Three different times, easy to confuse:
+//   changedAt  when the sync file last gained new data (its generated_at)
+//   jobAt      when the sync job last reached Garmin, new data or not (its checked_at, stamped at most every 6 hours;
+//              absent in files written by the older job)
 //   checkedAt  when this device last looked at the file
-// A recent check of an old file is still old data, so staleness is judged on changedAt alone.
+// The warning is about the job, not the data: days without a recording are normal and must not raise it.
+// So staleness is judged on the latest proof the job reached Garmin (jobAt, or changedAt if later or if there is no jobAt).
+// A recent check by this device of an old file proves nothing.
 
 export const STALE_HOURS = 24;
 
 export type Freshness =
   | { state: 'off' }                                                    // auto-sync is not set up on this device
   | { state: 'waiting'; checkedAt: Date | null }                        // set up, but no file has been read yet
-  | { state: 'fresh' | 'stale'; changedAt: Date; checkedAt: Date | null; hours: number };
+  | { state: 'fresh' | 'stale'; liveAt: Date; changedAt: Date | null; checkedAt: Date | null; hours: number };
 
 function parse(s: string | null | undefined): Date | null {
   if (!s) return null;
@@ -18,12 +22,20 @@ function parse(s: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function garminFreshness(o: { configured: boolean; generatedAt?: string | null; checkedAt?: string | null; now: number }): Freshness {
+export function garminFreshness(o: { configured: boolean; generatedAt?: string | null; jobAt?: string | null; checkedAt?: string | null; now: number }): Freshness {
   if (!o.configured) return { state: 'off' };
-  const changedAt = parse(o.generatedAt), checkedAt = parse(o.checkedAt);
-  if (!changedAt) return { state: 'waiting', checkedAt };
-  const hours = Math.max(0, (o.now - changedAt.getTime()) / 3_600_000);
-  return { state: hours >= STALE_HOURS ? 'stale' : 'fresh', changedAt, checkedAt, hours };
+  const changedAt = parse(o.generatedAt), jobAt = parse(o.jobAt), checkedAt = parse(o.checkedAt);
+  const liveAt = changedAt && jobAt ? (jobAt.getTime() > changedAt.getTime() ? jobAt : changedAt) : (jobAt || changedAt);
+  if (!liveAt) return { state: 'waiting', checkedAt };
+  const hours = Math.max(0, (o.now - liveAt.getTime()) / 3_600_000);
+  return { state: hours >= STALE_HOURS ? 'stale' : 'fresh', liveAt, changedAt, checkedAt, hours };
+}
+
+/** Pulls checked_at out of a sync file's JSON. '' when the file has none (older job), null when it cannot be read. */
+export function jobStamp(snapshot: unknown): string | null {
+  if (!snapshot || typeof snapshot !== 'object') return null;
+  const v = (snapshot as { checked_at?: unknown }).checked_at;
+  return typeof v === 'string' ? v : '';
 }
 
 /** "26 hours", "2 days", "9 days". Whole units, rounded down, so it never overstates. */

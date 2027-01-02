@@ -16,7 +16,7 @@ Home, Food, Routines, Progress and More tabs (LIFE adds a Growth tab, below); wo
 | **Wide screens** | Beside the app column, Growth, History and Progress show at the same time when there is room (one, two or three panes; a pane is skipped while the main column shows the same screen). |
 | **Phone** | Fitness opens full screen with STRONG's own header and tab bar, plus a button back to LIFE. |
 | **Weigh-in** | Starting a workout asks for your bodyweight first, once a day, showing the last reading. It is saved to STRONG's own bodyweight log (Progress → Bodyweight). Skippable; switch it off in Fitness → More → Settings. |
-| **Garmin freshness** | On Home, Runs, Swims and Garmin import: one quiet line saying when new Garmin data last arrived and when LIFE last checked. If nothing new has arrived for 24 hours it becomes a card ("No new Garmin data for 2 days") naming the newest activity, with a Check again button. If the check itself fails (token rejected, GitHub unreachable) the card says so instead of failing silently. Not shown when auto-sync is not set up. An app left open on Fitness checks again when you return to it, at most every five minutes. |
+| **Garmin sync health** | On Home, Runs, Swims and Garmin import: one quiet line, "Garmin sync OK as of …", with the newest activity. It is about the sync job, not the data: days with nothing recorded do not raise it. The job stamps the sync file (`checked_at`) each time it reaches Garmin, at most every six hours; if the latest proof the job ran is 24 hours old or more, the line becomes a card ("Garmin sync has not run for 2 days") with a Check again button. A file from the older job has no stamp, so the time its data last changed is used instead. If the check itself fails (token rejected, GitHub unreachable) the card says so instead of failing silently. Not shown when auto-sync is not set up. An app left open on Fitness checks again when you return to it, at most every five minutes. |
 | **Colours** | LIFE's palette by default. Fitness → More → Settings → Colours switches to STRONG's original navy. |
 
 ## Bringing your history across (once)
@@ -56,7 +56,7 @@ Both have row-level security limited to `user_id = auth.uid()` and no access for
 | Sync rules | `npm run test:strong` | 37 checks against the real engine with a stand-in server: push, pull, quiet housekeeping, conflict, both resolutions, upload race, offline, signed out, photos |
 | Database | `npm run test:sql` | 13 checks on the two tables: ownership, version check, other-user and public-key isolation, rollback |
 | Browser, end to end | `npm run test:fitness` | 32 checks: a backup exported by the original STRONG build imports with identical history; a workout is logged and reaches the calendar; two browser "devices" stay the same through the real sync code |
-| Garmin freshness | `npm run test:strong` and `npm run test:garmin` | 17 rule checks (age is counted from when the file changed, not when it was checked; local time; wording) and 19 browser checks with a stand-in for GitHub: fresh, stale, failed check, Check again, phone and wide screens |
+| Garmin sync health | `npm run test:strong` and `npm run test:garmin` | 24 rule checks (age is counted from the job, not from this device's check; a rest day is not a fault; local time; wording) and 24 browser checks with a stand-in for GitHub: healthy, job stopped, no stamp, failed check, Check again, phone and wide screens |
 
 The browser sync test uses a stand-in for the server. Sync with a real login on two real devices has not been run by anyone but you.
 
@@ -66,7 +66,7 @@ Copy `app/src/{api.ts,util.ts,db,lib,components,screens}` from the STRONG repo o
 
 ## Limits
 
-- The Garmin freshness line reports the sync file, not Garmin itself. "Last new data" is when the sync job last found something new; a rest day with the watch off looks the same as a job that has stopped. The card says which to check.
+- The Garmin sync line reports what the sync file says about the job. It cannot see Garmin or your watch: if the job is healthy and an activity is missing, the watch has not uploaded it to Garmin Connect yet. The job's stamp moves at most every six hours, so "OK as of" can be that far behind the job's real last run.
 
 - Sync is whole-database, last complete copy wins after you choose. It does not merge two devices' edits row by row.
 - The screens are phone-shaped by design. On a wide screen the extra panes show more of the app; they are not a separate desktop layout.

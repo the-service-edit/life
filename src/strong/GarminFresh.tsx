@@ -8,16 +8,21 @@ import { cx } from './util';
 import type { SyncOutcome } from './lib/remoteSync';
 import { garminFreshness, gapText, whenText, dayText } from './garminFresh.pure';
 
-export function GarminFresh({ outcome, onCheck }: { outcome: SyncOutcome | null; onCheck: () => Promise<SyncOutcome> }) {
+export const JOB_KEY = 'life.garmin.jobAt';
+/** The sync job's own "I reached Garmin" stamp, as last seen by this device. Kept per device: each one reads the file itself. */
+export function readJobAt(): string { try { return localStorage.getItem(JOB_KEY) || ''; } catch { return ''; } }
+export function saveJobAt(v: string) { try { localStorage.setItem(JOB_KEY, v); } catch { /* not remembered: falls back to when the data last changed */ } }
+
+export function GarminFresh({ outcome, onCheck, refresh }: { outcome: SyncOutcome | null; onCheck: () => Promise<SyncOutcome>; refresh?: string }) {
   const [now, setNow] = useState(() => Date.now());
   const [newest, setNewest] = useState<GarminActivity | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
-  useEffect(() => { setNow(Date.now()); api.garmin.activities(1).then((a) => setNewest(a[0] || null)).catch(() => {}); }, [outcome]);
+  useEffect(() => { setNow(Date.now()); api.garmin.activities(1).then((a) => setNewest(a[0] || null)).catch(() => {}); }, [outcome, refresh]); // refresh: the screen or the data underneath changed (a file import, a manual sync)
 
   const f = garminFreshness({
     configured: !!getSetting('garmin_sync_repo', '') && !!getSetting('garmin_sync_token', ''),
-    generatedAt: getSetting('garmin_sync_generated', ''), checkedAt: getSetting('garmin_sync_at', ''), now,
+    generatedAt: getSetting('garmin_sync_generated', ''), jobAt: readJobAt(), checkedAt: getSetting('garmin_sync_at', ''), now,
   });
   if (f.state === 'off') return null;
 
@@ -31,7 +36,7 @@ export function GarminFresh({ outcome, onCheck }: { outcome: SyncOutcome | null;
     <div className="px-4 pt-3" data-garmin-fresh="error">
       <Card className="p-4 border-bad/60">
         <div className="text-[14px] font-semibold flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-bad shrink-0" />Garmin check failed</div>
-        <p className="text-[12.5px] text-mut leading-relaxed mt-1 mb-3">{outcome.message} {f.state !== 'waiting' ? `What you see is from ${whenText(f.changedAt, now)}.` : ''}</p>
+        <p className="text-[12.5px] text-mut leading-relaxed mt-1 mb-3">{outcome.message} {f.state !== 'waiting' ? `What you see is from ${whenText(f.liveAt, now)}.` : ''}</p>
         <Button small kind="ghost" disabled={busy} onClick={again}>{busy ? 'Checking…' : 'Try again'}</Button>
       </Card>
     </div>
@@ -42,18 +47,18 @@ export function GarminFresh({ outcome, onCheck }: { outcome: SyncOutcome | null;
   );
 
   if (f.state === 'fresh') return (
-    <p className="px-4 pt-3 text-[12px] text-dim flex items-center gap-1.5 flex-wrap" data-garmin-fresh="fresh">
-      <span className="w-1.5 h-1.5 rounded-full bg-good shrink-0" />
-      <span>Garmin: last new data {whenText(f.changedAt, now)}.</span>{checked && <span>{checked}</span>}
+    <p className="px-4 pt-3 text-[12px] text-dim leading-relaxed" data-garmin-fresh="fresh">
+      <span className="inline-block w-1.5 h-1.5 rounded-full bg-good mr-1.5 align-middle" />
+      Garmin sync OK as of {whenText(f.liveAt, now)}. {newestLine}
     </p>
   );
 
   return (
     <div className="px-4 pt-3" data-garmin-fresh="stale">
       <Card className={cx('p-4 border-protein/60')}>
-        <div className="text-[14px] font-semibold flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-protein shrink-0" />No new Garmin data for {gapText(f.hours)}</div>
-        <p className="text-[12.5px] text-mut leading-relaxed mt-1">Last arrived {whenText(f.changedAt, now)}. {newestLine} {checked}</p>
-        <p className="text-[12.5px] text-mut leading-relaxed mt-1 mb-3">If you have trained since then, it has not come through. Check the activity is in Garmin Connect on your phone; if it is, the sync job has not delivered it.</p>
+        <div className="text-[14px] font-semibold flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-protein shrink-0" />Garmin sync has not run for {gapText(f.hours)}</div>
+        <p className="text-[12.5px] text-mut leading-relaxed mt-1">It last reached Garmin {whenText(f.liveAt, now)}, so anything you have recorded since then is not here. {newestLine} {checked}</p>
+        <p className="text-[12.5px] text-mut leading-relaxed mt-1 mb-3">This is the sync job, not your watch. The usual cause is an expired Garmin key.</p>
         <Button small kind="ghost" disabled={busy} onClick={again}>{busy ? 'Checking…' : 'Check again'}</Button>
       </Card>
     </div>

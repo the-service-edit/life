@@ -27,7 +27,8 @@ import { showToast, ToastHost } from './components/Toast';
 import { check, getStash, photoStore, prepare, quiet, resolve, setRemote, start, supabaseRemote, useCloud } from './cloud';
 import { mirrorToLife } from './bridge';
 import { Growth } from './Growth';
-import { GarminFresh } from './GarminFresh';
+import { GarminFresh, saveJobAt } from './GarminFresh';
+import { jobStamp } from './garminFresh.pure';
 import type { SyncOutcome } from './lib/remoteSync';
 import { client, useSync } from '../lib/sync';
 import { nav as lifeNav, useApp } from '../lib/store';
@@ -111,7 +112,11 @@ export default function StrongApp() {
   const [gsync, setGsync] = useState<SyncOutcome | null>(null), gAt = useRef(0);
   async function checkGarmin(): Promise<SyncOutcome> {
     gAt.current = Date.now();
-    const r = await quiet(() => api.garmin.sync.now());
+    // read the job's own "reached Garmin" stamp off the same response, without a second request
+    let stamp: string | null = null;
+    const spy: typeof fetch = async (...args) => { const res = await fetch(...args); try { if (res.ok) stamp = jobStamp(await res.clone().json()); } catch { /* not JSON: the sync itself reports that */ } return res; };
+    const r = await quiet(() => api.garmin.sync.now(false, spy));
+    if (stamp !== null && r.state !== 'error') saveJobAt(stamp);
     if (r.state === 'ok' && (r.activities > 0 || r.daily > 0)) { showToast(`Garmin: ${r.activities} new ${r.activities === 1 ? 'activity' : 'activities'}, ${r.daily} wellness days`, 'ok'); setRev((x) => x + 1); mirror(); }
     setGsync({ ...r });
     return r;
@@ -197,7 +202,7 @@ export default function StrongApp() {
               </div>
             )}
 
-            {(base === '' || base === 'garmin' || base === 'runs' || base === 'swims') && <GarminFresh outcome={gsync} onCheck={checkGarmin} />}
+            {(base === '' || base === 'garmin' || base === 'runs' || base === 'swims') && <GarminFresh outcome={gsync} onCheck={checkGarmin} refresh={`${rev}:${base}`} />}
 
             {/* routes */}
             <div key={rev}>

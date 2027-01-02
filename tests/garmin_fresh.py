@@ -11,11 +11,11 @@ PERTH = datetime.timezone(datetime.timedelta(hours=8))
 def utc(hours_ago): return (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=hours_ago)).strftime('%Y-%m-%dT%H:%M:%SZ')
 def local(hours_ago): return (datetime.datetime.now(PERTH) - datetime.timedelta(hours=hours_ago)).strftime('%Y-%m-%dT%H:%M:%S')
 def run(hours_ago, name): return {'activity_type': 'running', 'name': name, 'started_at': local(hours_ago), 'duration_s': 1800, 'distance_m': 5000, 'calories': 300, 'avg_hr': 140, 'max_hr': 160, 'training_load': None}
-GH = {'status': 200, 'gen': utc(2), 'acts': [run(26, 'Test Park Run')], 'hits': 0}
+GH = {'status': 200, 'gen': utc(2), 'job': None, 'acts': [run(26, 'Test Park Run')], 'hits': 0}
 def github(route):
     GH['hits'] += 1
     if GH['status'] != 200: return route.fulfill(status=GH['status'], headers={'access-control-allow-origin': '*'}, body='{}')
-    route.fulfill(status=200, headers={'access-control-allow-origin': '*', 'content-type': 'application/json'}, body=json.dumps({'version': 1, 'generated_at': GH['gen'], 'activities': GH['acts'], 'daily': []}))
+    route.fulfill(status=200, headers={'access-control-allow-origin': '*', 'content-type': 'application/json'}, body=json.dumps({'version': 1, 'generated_at': GH['gen'], **({'checked_at': GH['job']} if GH['job'] else {}), 'activities': GH['acts'], 'daily': []}))
 def fresh(pg): return pg.locator('[data-garmin-fresh]')
 def kind(pg): return fresh(pg).first.get_attribute('data-garmin-fresh') if fresh(pg).count() else None
 def text(pg): return ' '.join(fresh(pg).first.inner_text().split()) if fresh(pg).count() else ''
@@ -38,7 +38,7 @@ def main():
         pg.get_by_role('button', name='Save & sync').click(); pg.wait_for_timeout(1500)
         go(pg, '/fitness')
         t = text(pg)
-        ok('2. file changed 2 hours ago: quiet "fresh" line', kind(pg) == 'fresh' and 'last new data' in t and 'Checked today' in t, t)
+        ok('2. file changed 2 hours ago: quiet "fresh" line', kind(pg) == 'fresh' and 'Garmin sync OK as of today' in t and 'Newest activity: Test Park Run, yesterday.' in t, t)
         ok('3. the fresh state is a single line, not a card', fresh(pg).first.evaluate("e => e.tagName") == 'P' and fresh(pg).first.bounding_box()['height'] < 60, fresh(pg).first.bounding_box()['height'])
         pg.screenshot(path=f'{SHOTS}/1-fresh.png')
         for r in ('/fitness/runs', '/fitness/garmin'):
@@ -46,9 +46,9 @@ def main():
         go(pg, '/fitness/routines', 700); ok('5. not shown on screens that have nothing to do with Garmin', kind(pg) is None)
 
         GH['gen'] = utc(30); pg.reload(); pg.wait_for_timeout(1200); go(pg, '/fitness', 2500); t = text(pg)
-        ok('6. file unchanged for 30 hours: warning card', kind(pg) == 'stale' and 'No new Garmin data for 30 hours' in t, t)
+        ok('6. file untouched for 30 hours, no stamp from the job: warning card', kind(pg) == 'stale' and 'Garmin sync has not run for 30 hours' in t, t)
         ok('7. it names the newest activity and when the file was checked', 'Newest activity: Test Park Run, yesterday.' in t and 'Checked today' in t, t)
-        ok('8. it says what to do', 'Garmin Connect' in t and fresh(pg).get_by_role('button', name='Check again').count() == 1)
+        ok('8. it says this is the job, not the watch', 'This is the sync job, not your watch' in t and fresh(pg).get_by_role('button', name='Check again').count() == 1)
         box = fresh(pg).first.bounding_box(); over = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         ok('9. fits a phone screen with no sideways scroll', over <= 0 and box['width'] <= 440, f'overflow {over}, width {box["width"]}')
         pg.screenshot(path=f'{SHOTS}/2-stale.png')
@@ -77,10 +77,21 @@ def main():
         go(w, '/fitness/garmin', 2500); w.get_by_role('button', name='Set up').click(); w.wait_for_timeout(200)
         w.get_by_placeholder('you/ironlog-sync').fill('tester/sync'); w.locator('input[type=password]').first.fill('stand-in-token')
         GH['gen'] = utc(24 * 3 + 2); w.get_by_role('button', name='Save & sync').click(); w.wait_for_timeout(1500); go(w, '/fitness', 1500); t = text(w)
-        ok('17. wide screen, three days old: reads in days', kind(w) == 'stale' and 'No new Garmin data for 3 days' in t, t)
+        ok('17. wide screen, three days old: reads in days', kind(w) == 'stale' and 'Garmin sync has not run for 3 days' in t, t)
         w.screenshot(path=f'{SHOTS}/4-wide-stale.png')
 
-        ok('18. no script errors', not errors, errors[:2])
+        GH['job'] = utc(3); w.reload(); w.wait_for_timeout(1200); go(w, '/fitness', 2500); t = text(w)
+        ok('18. nothing recorded for three days but the job reached Garmin 3 hours ago: no warning', kind(w) == 'fresh' and 'Garmin sync OK as of today' in t, t)
+        ok('19. the stamp is remembered on this device', w.evaluate("localStorage.getItem('life.garmin.jobAt')") == GH['job'])
+        GH['job'] = utc(40); w.reload(); w.wait_for_timeout(1200); go(w, '/fitness', 2500); t = text(w)
+        ok('20. the job itself stopped 40 hours ago: warning, counted from the job', kind(w) == 'stale' and 'Garmin sync has not run for 40 hours' in t, t)
+        GH['job'] = None; w.reload(); w.wait_for_timeout(1200); go(w, '/fitness', 2500); t = text(w)
+        ok('21. file rewritten by the older job (no stamp): falls back to when the data changed', kind(w) == 'stale' and 'has not run for 3 days' in t and w.evaluate("localStorage.getItem('life.garmin.jobAt')") == '', t)
+        GH['status'] = 500; GH['job'] = utc(1); w.reload(); w.wait_for_timeout(1200); go(w, '/fitness', 2500)
+        ok('22. a failed check does not update the stamp', kind(w) == 'error' and w.evaluate("localStorage.getItem('life.garmin.jobAt')") == '', text(w))
+        GH['status'] = 200
+
+        ok('23. no script errors', not errors, errors[:2])
         br.close()
     bad = [r for r in results if not r[1]]
     print(f"\n{len(results) - len(bad)} of {len(results)} passed"); sys.exit(1 if bad else 0)
