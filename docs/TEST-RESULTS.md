@@ -1,6 +1,6 @@
 # Functional test results
 
-Run 01 Jan 2027 19:11 (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **34 of 34 passed.**
+Run 02 Jan 2027 08:46 (Perth) against the production build in Chrome (headless, Linux), local mode, through the real interface. **34 of 34 passed.**
 
 These are automated browser tests in viewport emulation. They are not real-device tests: nothing here was run on a physical Mac or iPhone. See the README for what still needs your hands.
 
@@ -10,7 +10,7 @@ These are automated browser tests in viewport emulation. They are not real-devic
 | Test | Result | What was observed |
 |---|---|---|
 | 1. Create a task and schedule it in the planner | Pass | typed capture parsed 'tomorrow 2pm'; drag-and-drop scheduled a task at 10:30 |
-| 2. Complete a task and verify the dashboard updates | Pass | headline changed from "Twelve things need you today." to "Eleven things need you today."; done-today counter moved |
+| 2. Complete a task and verify the dashboard updates | Pass | headline changed from "Eleven things need you today." to "Ten things need you today."; done-today counter moved |
 | 3. Create a recurring task and verify the next occurrence | Pass | finished occurrence kept with its completion time; next one created 7 days on |
 | 4. Create an annual goal and link a daily action | Pass | completing the linked task moved the goal to 1 of 12 (measured from tasks, not typed in) |
 | 5. Create a CRM prospect | Pass |  |
@@ -39,7 +39,7 @@ These are automated browser tests in viewport emulation. They are not real-devic
 | Timezone handling (interstate clients, daylight saving) | Pass | noon Adelaide = 9:30 am Perth in January and 10:30 am in July; 1 am Sydney in summer lands on the previous day in Perth |
 | Recurring events; month and year transitions | Pass | 31 Jan → 28 Feb (29 Feb in 2028); weekdays skip the weekend across New Year; a fortnightly series expands to 26 dates across 2027; Monday-start weeks |
 | Long task names | Pass | 360-character title truncates cleanly on Today, Tasks and both planner views |
-| Large dataset (3,000 tasks, 400 prospects) | Pass | route render times in ms: /today 367, /tasks/all 783, /planner/month 100, /crm/board 167, /crm/table 183, /planner/year 136 |
+| Large dataset (3,000 tasks, 400 prospects) | Pass | route render times in ms: /today 705, /tasks/all 783, /planner/month 83, /crm/board 167, /crm/table 166, /planner/year 116 |
 | Failed API request (wrong sign-in) | Pass | real request to the auth server was refused; the app said "That email and password do not match." and stayed usable |
 | Unavailable integrations / offline | Pass | with the network cut, the installed shell reloaded from the service worker and a new task survived a second reload |
 | Accessibility basics | Pass | every visible control on 8 screens has an accessible name; text and pill colour pairs measure text 15.7:1, muted 5.4:1, mutedOnSide 4.9:1, lav 6.7:1, yel 5.4:1, sage 5.7:1, pink 5.4:1, blue 5.9:1 |

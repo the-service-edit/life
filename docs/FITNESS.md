@@ -16,6 +16,7 @@ Home, Food, Routines, Progress and More tabs (LIFE adds a Growth tab, below); wo
 | **Wide screens** | Beside the app column, Growth, History and Progress show at the same time when there is room (one, two or three panes; a pane is skipped while the main column shows the same screen). |
 | **Phone** | Fitness opens full screen with STRONG's own header and tab bar, plus a button back to LIFE. |
 | **Weigh-in** | Starting a workout asks for your bodyweight first, once a day, showing the last reading. It is saved to STRONG's own bodyweight log (Progress → Bodyweight). Skippable; switch it off in Fitness → More → Settings. |
+| **Garmin freshness** | On Home, Runs, Swims and Garmin import: one quiet line saying when new Garmin data last arrived and when LIFE last checked. If nothing new has arrived for 24 hours it becomes a card ("No new Garmin data for 2 days") naming the newest activity, with a Check again button. If the check itself fails (token rejected, GitHub unreachable) the card says so instead of failing silently. Not shown when auto-sync is not set up. An app left open on Fitness checks again when you return to it, at most every five minutes. |
 | **Colours** | LIFE's palette by default. Fitness → More → Settings → Colours switches to STRONG's original navy. |
 
 ## Bringing your history across (once)
@@ -55,14 +56,17 @@ Both have row-level security limited to `user_id = auth.uid()` and no access for
 | Sync rules | `npm run test:strong` | 37 checks against the real engine with a stand-in server: push, pull, quiet housekeeping, conflict, both resolutions, upload race, offline, signed out, photos |
 | Database | `npm run test:sql` | 13 checks on the two tables: ownership, version check, other-user and public-key isolation, rollback |
 | Browser, end to end | `npm run test:fitness` | 32 checks: a backup exported by the original STRONG build imports with identical history; a workout is logged and reaches the calendar; two browser "devices" stay the same through the real sync code |
+| Garmin freshness | `npm run test:strong` and `npm run test:garmin` | 17 rule checks (age is counted from when the file changed, not when it was checked; local time; wording) and 19 browser checks with a stand-in for GitHub: fresh, stale, failed check, Check again, phone and wide screens |
 
 The browser sync test uses a stand-in for the server. Sync with a real login on two real devices has not been run by anyone but you.
 
 ## Updating from STRONG
 
-Copy `app/src/{api.ts,util.ts,db,lib,components,screens}` from the STRONG repo over `src/strong/`, then re-apply the small LIFE edits (search for `LIFE:` in `db/sqlite.ts`, `screens/Photos.tsx` and `screens/Settings.tsx`; the `#/fitness` path and the friendlier wrong-file message in `screens/Settings.tsx`; no `accept` filter on the backup and Garmin file pickers, because iPhone greys out file types it does not recognise; and the wider `cx` type in `util.ts`). `StrongApp.tsx`, `Growth.tsx`, `cloud.ts`, `bridge.ts` and `bridge.pure.ts` are LIFE's and are not overwritten. Run `npm run test:strong`.
+Copy `app/src/{api.ts,util.ts,db,lib,components,screens}` from the STRONG repo over `src/strong/`, then re-apply the small LIFE edits (search for `LIFE:` in `db/sqlite.ts`, `screens/Photos.tsx` and `screens/Settings.tsx`; the `#/fitness` path and the friendlier wrong-file message in `screens/Settings.tsx`; no `accept` filter on the backup and Garmin file pickers, because iPhone greys out file types it does not recognise; and the wider `cx` type in `util.ts`). `StrongApp.tsx`, `Growth.tsx`, `GarminFresh.tsx`, `garminFresh.pure.ts`, `cloud.ts`, `bridge.ts` and `bridge.pure.ts` are LIFE's and are not overwritten. Run `npm run test:strong`.
 
 ## Limits
+
+- The Garmin freshness line reports the sync file, not Garmin itself. "Last new data" is when the sync job last found something new; a rest day with the watch off looks the same as a job that has stopped. The card says which to check.
 
 - Sync is whole-database, last complete copy wins after you choose. It does not merge two devices' edits row by row.
 - The screens are phone-shaped by design. On a wide screen the extra panes show more of the app; they are not a separate desktop layout.

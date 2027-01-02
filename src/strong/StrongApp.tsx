@@ -27,6 +27,8 @@ import { showToast, ToastHost } from './components/Toast';
 import { check, getStash, photoStore, prepare, quiet, resolve, setRemote, start, supabaseRemote, useCloud } from './cloud';
 import { mirrorToLife } from './bridge';
 import { Growth } from './Growth';
+import { GarminFresh } from './GarminFresh';
+import type { SyncOutcome } from './lib/remoteSync';
 import { client, useSync } from '../lib/sync';
 import { nav as lifeNav, useApp } from '../lib/store';
 import { useMobile } from '../ui/kit';
@@ -105,13 +107,27 @@ export default function StrongApp() {
     return () => { live = false; };
   }, [cloud.rev]);
 
+  // Garmin pull. The result is kept so the freshness line can show a failed check instead of hiding it.
+  const [gsync, setGsync] = useState<SyncOutcome | null>(null), gAt = useRef(0);
+  async function checkGarmin(): Promise<SyncOutcome> {
+    gAt.current = Date.now();
+    const r = await quiet(() => api.garmin.sync.now());
+    if (r.state === 'ok' && (r.activities > 0 || r.daily > 0)) { showToast(`Garmin: ${r.activities} new ${r.activities === 1 ? 'activity' : 'activities'}, ${r.daily} wellness days`, 'ok'); setRev((x) => x + 1); mirror(); }
+    setGsync({ ...r });
+    return r;
+  }
   // once per visit: the same quiet background jobs STRONG runs on launch
   useEffect(() => {
     if (!bootInfo || navigator.onLine === false) return;
-    quiet(() => api.garmin.sync.now()).then((r) => {
-      if (r.state === 'ok' && (r.activities > 0 || r.daily > 0)) { showToast(`Garmin: ${r.activities} new ${r.activities === 1 ? 'activity' : 'activities'}, ${r.daily} wellness days`, 'ok'); setRev((x) => x + 1); mirror(); }
-    }).catch(() => {});
+    checkGarmin().catch(() => {});
     quiet(() => api.backup.cloud.now()).catch(() => {});
+  }, [!!bootInfo]);
+  // an app left open on Fitness looks again when you come back to it, at most every five minutes
+  useEffect(() => {
+    if (!bootInfo) return;
+    const back = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false && Date.now() - gAt.current > 5 * 60_000) checkGarmin().catch(() => {}); };
+    document.addEventListener('visibilitychange', back); window.addEventListener('focus', back);
+    return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); };
   }, [!!bootInfo]);
 
   useEffect(() => { if (sync.email) void check(); }, [sync.email]);                    // just signed in: compare with the server
@@ -180,6 +196,8 @@ export default function StrongApp() {
                 </Card>
               </div>
             )}
+
+            {(base === '' || base === 'garmin' || base === 'runs' || base === 'swims') && <GarminFresh outcome={gsync} onCheck={checkGarmin} />}
 
             {/* routes */}
             <div key={rev}>

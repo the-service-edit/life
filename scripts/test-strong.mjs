@@ -5,7 +5,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 const root = process.cwd(), out = path.join(root, 'tests', 'strong', '.build');
 mkdirSync(out, { recursive: true });
-const suites = process.argv.slice(2).length ? process.argv.slice(2) : ['data-layer.test.ts', 'migration.test.ts', 'cloud.test.ts'];
+const suites = process.argv.slice(2).length ? process.argv.slice(2) : ['data-layer.test.ts', 'migration.test.ts', 'cloud.test.ts', 'fresh.test.ts'];
 let failed = false;
 for (const suite of suites) {
   const outfile = path.join(out, suite.replace(/\.tsx?$/, '.cjs'));
